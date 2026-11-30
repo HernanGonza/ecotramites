@@ -97,6 +97,9 @@ create or replace function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
 $$;
 
+create table if not exists auth.users (id uuid primary key, email text);
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000001', 'local@pruebas.test') on conflict (id) do nothing;
+
 -- Persona de pruebas con rol superadmin: entra a todos los paneles (ver AUTH_LOCAL).
 insert into public.roles (key) values ('superadmin') on conflict (key) do nothing;
 insert into public.profiles (id, full_name)

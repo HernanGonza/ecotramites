@@ -34,4 +34,6 @@ export type PendientesPanel = Record<string, number>;
 export interface YoPanel {
   usuario: UsuarioPanel;
   modulos: ModuloPanel[];
+  /** Puede ver el panel de Recaudaciones. */
+  recaudaciones: boolean;
 }

@@ -1,5 +1,6 @@
 // Solicitud de reservas, a la que la persona entra con su enlace privado. Según el estado:
 // cargar o corregir requisitos, esperar la revisión, pagar (cuando se integre) o ver el motivo de rechazo.
+import Cargando from '@botonera/marca/Cargando';
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
@@ -13,7 +14,7 @@ import { Aviso, Pagina, Pasos, Tarjeta } from './comunes';
 import { BotonCertificado, BotonPagoSimulado, pagoSimuladoHabilitado } from './PagoSimulado';
 import BotonPagar from '@/components/BotonPagar';
 import { reservas as c } from '@botonera/shared';
-const { etiquetasEstado, formatosDocumento, exigeElPoder, maxBytesDocumento } = c;
+const { etiquetasEstado, formatosDocumento, exigeElPoder, maxBytesDocumento, mensajesPendientes, requisitosPendientes } = c;
 type EstadoSolicitud = c.EstadoSolicitud;
 type ObservacionSolicitud = c.ObservacionSolicitud;
 type RequisitoSolicitud = c.RequisitoSolicitud;
@@ -230,6 +231,7 @@ function Formulario({ solicitud, setSolicitud }: { solicitud: SolicitudPublica; 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   async function enviar() {
+    if (!puedeEnviar) return; // además de deshabilitar el botón, la función misma se niega
     setError('');
     setEnviando(true);
     try {
@@ -241,7 +243,21 @@ function Formulario({ solicitud, setSolicitud }: { solicitud: SolicitudPublica; 
     }
   }
 
-  const pendientes = solicitud.pendientes;
+  // PRIMERA BARRERA. Se calcula con lo que hay escrito en pantalla AHORA y con los documentos cargados, y se suma a lo que dijo el
+  // servidor la última vez: si cualquiera de los dos ve algo pendiente, el botón queda deshabilitado.
+  const pendientesLocal = requisitosPendientes(
+    solicitud.tipo.requisitos,
+    datos,
+    solicitud.documentos.map((d) => d.requisito),
+    solicitud.documentos.filter((d) => !d.venceEn).map((d) => d.requisito),
+  );
+  const pendientes = [...new Set([...solicitud.pendientes, ...pendientesLocal])];
+  const mensajes = mensajesPendientes(
+    solicitud.tipo.requisitos,
+    datos,
+    solicitud.documentos.map((d) => d.requisito),
+    solicitud.documentos.filter((d) => !d.venceEn).map((d) => d.requisito),
+  ).map((m) => m.mensaje);
   const puedeEnviar = pendientes.length === 0 && guardado === 'ok' && !enviando;
 
   return (
@@ -281,9 +297,14 @@ function Formulario({ solicitud, setSolicitud }: { solicitud: SolicitudPublica; 
 
       <div className="mt-8 border-t border-border pt-6">
         {pendientes.length > 0 && (
-          <p className="mb-4 text-sm text-muted-foreground">
-            Para enviar falta: {pendientes.map((p) => etiquetas.get(p) ?? p).join(', ')}.
-          </p>
+          <div className="mb-4 text-sm text-muted-foreground">
+            <p className="font-medium">Para poder enviar la solicitud, falta:</p>
+            <ul className="mt-1 list-disc pl-5">
+              {(mensajes.length ? mensajes : pendientes.map((p) => `Falta completar "${etiquetas.get(p) ?? p}".`)).map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          </div>
         )}
         {error && <div className="mb-4"><Aviso>{error}</Aviso></div>}
         <div className="flex flex-wrap items-center gap-4">
@@ -420,7 +441,7 @@ export default function Solicitud() {
   if (!solicitud) {
     return (
       <Pagina titulo="Cargando tu solicitud…">
-        <Loader2 className="size-6 animate-spin text-verde-600" />
+        <Cargando />
       </Pagina>
     );
   }

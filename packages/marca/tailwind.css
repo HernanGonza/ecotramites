@@ -22,3 +22,9 @@
   --color-aviso: var(--aviso);
   --font-marca: var(--font-marca);
 }
+
+/* Carga: la flor que respira, igual en todos los sistemas Eco. */
+@keyframes eco-respirar { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.05) rotate(3deg); } }
+.cargando-eco { width: 100%; min-height: 15rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; font-size: .875rem; color: var(--muted-foreground); }
+.cargando-eco img { width: 3.5rem; height: 3.5rem; animation: eco-respirar 5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .cargando-eco img { animation: none; } }

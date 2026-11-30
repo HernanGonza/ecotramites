@@ -6,7 +6,7 @@ import { CircleAlert, CircleCheck, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Marco from '../components/Marco';
 
-type Estado = 'consultando' | 'pendiente' | 'pagada' | 'rechazada' | 'desconocida';
+type Estado = 'consultando' | 'pendiente' | 'pagada' | 'rechazada' | 'en_revision' | 'desconocida';
 const API = import.meta.env.VITE_API_BASE ?? '/api';
 const INTENTOS = 20; // cada 3 s: hasta un minuto esperando que el banco confirme
 
@@ -36,6 +36,7 @@ export default function PagoRetorno() {
         const { estado: e } = (await r.json()) as { estado: string };
         if (e === 'pagada') return setEstado('pagada');
         if (e === 'rechazada' || e === 'anulada' || e === 'vencida') return setEstado('rechazada');
+        if (e === 'en_revision') return setEstado('en_revision');
         setEstado('pendiente');
       } catch {
         setEstado('pendiente');
@@ -50,7 +51,8 @@ export default function PagoRetorno() {
 
   const ver = (() => {
     if (estado === 'pagada') return { Icono: CircleCheck, titulo: 'Recibimos tu pago', texto: 'Tu pago fue confirmado. Te enviamos un mail con el certificado; también podés descargarlo entrando con tu mail a "Mis certificados" del trámite.' };
-    if (estado === 'rechazada' || (cancelado && estado !== 'consultando' && estado !== 'pendiente')) return { Icono: CircleAlert, titulo: 'El pago no se completó', texto: 'No se realizó ningún cobro. Podés volver a intentarlo entrando a tu solicitud con tu mail.' };
+    if (estado === 'en_revision') return { Icono: Clock, titulo: 'Su pago está en revisión', texto: 'El banco informó un movimiento que todavía no pudimos completar de forma automática. No vuelva a pagar: Recaudaciones lo va a revisar.' };
+    if (estado === 'rechazada' || (cancelado && estado !== 'consultando' && estado !== 'pendiente')) return { Icono: CircleAlert, titulo: 'El pago no se completó', texto: 'El banco no confirmó ningún cobro. Puede volver a intentarlo entrando a su solicitud con su correo. Si se le descontó el importe, no pague de nuevo y comuníquese con Recaudaciones.' };
     if (estado === 'desconocida') return { Icono: CircleAlert, titulo: 'No encontramos ese pago', texto: 'Revisá el enlace o entrá a tu solicitud con tu mail para ver cómo quedó.' };
     return {
       Icono: Clock,

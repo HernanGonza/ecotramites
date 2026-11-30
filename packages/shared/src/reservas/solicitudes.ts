@@ -144,6 +144,32 @@ export function requisitosPendientes(
     .map((r) => r.clave);
 }
 
+/** Lo mismo que requisitosPendientes, pero con un mensaje claro para cada requisito (se muestra tal cual en pantalla). */
+export function mensajesPendientes(
+  requisitos: RequisitoSolicitud[],
+  datos: Record<string, string>,
+  documentos: Set<string> | string[],
+  sinVencimiento: Set<string> | string[] = [],
+): { clave: string; mensaje: string }[] {
+  const conDocumento = documentos instanceof Set ? documentos : new Set(documentos);
+  const pend = new Set(requisitosPendientes(requisitos, datos, conDocumento, sinVencimiento));
+  return requisitos
+    .filter((r) => pend.has(r.clave))
+    .map((r) => {
+      if (r.tipo === 'documento') {
+        return {
+          clave: r.clave,
+          mensaje: conDocumento.has(r.clave)
+            ? `Indicá la fecha de vencimiento de "${r.etiqueta}".`
+            : `Tenés que subir el documento "${r.etiqueta}".`,
+        };
+      }
+      const v = (datos[r.clave] ?? '').trim();
+      if (!v) return { clave: r.clave, mensaje: `El campo "${r.etiqueta}" tiene que estar completo.` };
+      return { clave: r.clave, mensaje: `"${r.etiqueta}": ${errorDeValor(r, v) ?? 'el valor no es válido.'}` };
+    });
+}
+
 export interface DocumentoSolicitud {
   id: number;
   requisito: string;
@@ -244,6 +270,8 @@ export interface PersonaRevision {
 }
 
 export interface SolicitudPanel extends Omit<SolicitudPublica, 'documentos' | 'puedeEditar'> {
+  /** En un alta sin aprobar: el DNI o CUIT ya está registrado. Aprobar le da a este correo acceso a ese titular. */
+  titularExistente: { id: string; nombre: string; correos: string[] } | null;
   id: string;
   revisorNombre: string | null;
   /** Quién la tomó y quién la aprobó o rechazó, con fecha y hora. El detalle de cada paso está en `historial`. */

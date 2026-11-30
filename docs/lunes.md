@@ -23,11 +23,16 @@ runner no repite las ya aplicadas. Lo que no se pudo probar acá es el servidor 
 | 0016 | **`public`** | Área `recaudaciones` + funciones `recaudacion_puede_ver` y `recaudacion_estadisticas` (RPC para Ecodatos) |
 | 0017 | `pagos` | `sistema_config` (mantenimiento y aviso) |
 | 0018 | `pagos` | `ordenes_pago`: columnas `cuenta` y `referencia_externa` (pago online) |
+| 0019 | `pagos` | fitosanitarios: Postgres rechaza pasar a `enviada`/`aprobada` una solicitud con datos o documentos obligatorios faltantes (última barrera). Pegar en el SQL editor y anotar en `pagos._migraciones` |
+| 0020 | `pagos` | apaga consultores y reservas (de prueba): solo fitosanitarios queda publicado. Se vuelven a encender desde Administración |
+| 0021 | **`public`** | quita a `anon`/`authenticated` la función `recaudacion_puede_ver` |
+| 0022 | `pagos` | consultores y reservas: la misma barrera de solicitud completa que la 0019 |
+| 0023 | **`public`** | Ingreso desde ECOportal: función `botonera_usuario_por_email` (lee `auth.users`) y, en `pagos`, sesiones de empleados |
 
 Las que tocan `public` solo **agregan** (tablas/funciones/área nuevas). La única que cambia algo existente de Ecodatos es la
 0010 (columna/trigger sobre `fitosanitarios_domisanitarios`). `pagos` es nuevo y se puede cambiar libremente.
 
-Después: `select count(*) from pagos._migraciones;` debe dar **18**, y la API arranca (si falta alguna, no arranca y lo dice).
+Después: `select count(*) from pagos._migraciones;` debe dar **23**, y la API arranca (si falta alguna, no arranca y lo dice).
 
 ## 3. Ecodatos (a mano, desde su plataforma)
 - Crear los formularios **`registro_consultores`** y **`registro_reservas_privadas`** (hoy los admin ven todos los paneles;
@@ -48,7 +53,7 @@ Cuatro fronts estáticos + la API: `apps/web` (público), `apps/admin` (Recaudac
 Conviene que `sistema` quede en una dirección no enlazada desde ningún lado.
 
 ## 6. Cron diario (uno por módulo)
-`npm run fitosanitarios:tareas`, `npm run consultores:tareas`, `npm run reservas:tareas` (avisos de vencimiento y limpieza) y, con la pasarela real, **`npm run pagos:conciliar`** (cierra órdenes abandonadas y rescata pagos con aviso perdido; sale con código 1 si el banco no responde; ver `docs/pasarelas.md`).
+`npm run fitosanitarios:tareas`, `npm run consultores:tareas`, `npm run reservas:tareas` (avisos de vencimiento y limpieza) y, con la pasarela real, **`npm run pagos:conciliar`**, cada 15 minutos (cierra órdenes abandonadas y rescata pagos con aviso perdido; sale con código 1 si el banco no responde; ver `docs/pasarelas.md`).
 
 ## 7. Pasarela de pagos (estado real, 2026-11-16)
 Ya está hecho (ver `docs/pasarelas.md`): formulario firmado verificado con un pago real de sandbox, rutas de pagar (por trámite y por lote), aviso del banco
@@ -57,11 +62,11 @@ con reconfirmación, retorno, conciliación diaria, alertas en Estado del sistem
 1. Que el banco **habilite la consulta de transacciones** (hoy responde 403): sin eso el sistema no puede confirmar pagos y los deja pendientes a propósito.
 2. En el `.env` del servidor: `PAYMENT_PROVIDER=macroclick`, los datos de cada cuenta (`PAGOS_<CUENTA>_*`, ver `.env.example`), un `WEBHOOK_TOKEN` distinto por cuenta, y `PAGOS_CUENTA_<MODULO>`.
 3. Cargar en el panel del banco la URL de aviso de cada cuenta: `https://<dominio>/pagos/api/pagos/webhook/<CUENTA>/<token>`.
-4. Poner `npm run pagos:conciliar` en el cron diario.
-5. Migración 0018 aplicada.
+4. Poner `npm run pagos:conciliar` en el cron, cada 15 minutos. En producción, `PAGOS_<CUENTA>_AMBIENTE=produccion`, `URL_POST` https de producción y `SUCURSAL` explícita (si no, la API no arranca).
+5. Todas las migraciones aplicadas.
 
 ## 8. Después de migrar: verificar
-- Pantalla **Estado** del sistema sin alertas rojas; "Migraciones aplicadas 18 de 18".
+- Pantalla **Estado** del sistema sin alertas rojas; "Migraciones aplicadas 23 de 23".
 - Entrar a cada panel con un usuario real (admin y uno de Recaudaciones).
 - Apagar y encender un módulo desde el sistema y ver que desaparece de la página pública.
 - Recorrer las pantallas en el navegador: **solo se probó compilando y contra la API**.

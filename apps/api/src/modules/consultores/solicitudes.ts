@@ -5,10 +5,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { pool } from '../../db.js';
+import { ordenesPendientes } from '../../core/pagos-online.js';
 import { enviarCorreo, plantilla } from '../../core/correo.js';
 import { emailCanonico } from '../../core/verificacion.js';
 import { consultores as c, type CalculoMonto } from '@botonera/shared';
-const { estadosEditables, requisitosDeTipo, requisitosPendientes } = c;
+const { estadosEditables, requisitosDeTipo, requisitosPendientes, mensajesPendientes } = c;
 type ConfigSolicitud = c.ConfigSolicitud;
 type DocumentoSolicitud = c.DocumentoSolicitud;
 type EstadoSolicitud = c.EstadoSolicitud;
@@ -23,7 +24,7 @@ export const PROPOSITO_CODIGO = 'consultores:solicitud';
 export const PROPOSITO_RECUPERAR = 'consultores:recuperar';
 
 export class ErrorSolicitud extends Error {
-  constructor(public status: number, mensaje: string) {
+  constructor(public status: number, mensaje: string, public codigo?: string) {
     super(mensaje);
   }
 }
@@ -283,25 +284,20 @@ export interface PersonaSesion {
 }
 
 /**
- * La persona (mail) de una sesión vigente, sea de persona o de una solicitud: en los dos casos la
- * cookie prueba que controla esa casilla. La renueva por inactividad. Null si no hay sesión.
+ * La persona (mail) de una sesión de PERSONA vigente: la que se abre con un código enviado a la casilla. La sesión de un
+ * enlace es solo de su solicitud (un mail reenviado no da acceso a lo demás). La renueva por inactividad. Null si no hay.
  */
 export async function personaPorSesion(cookie: string): Promise<PersonaSesion | null> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(cookie)) return null;
-  const { rows } = await pool.query<{ solicitud_id: string | null; email: string | null }>(
+  const { rows } = await pool.query<{ email: string }>(
     `update pagos.cons_sesiones set ultimo_uso = now()
-      where cookie_hash = $1
+      where cookie_hash = $1 and solicitud_id is null
         and ultimo_uso > now() - make_interval(mins => $2)
         and created_at > now() - make_interval(mins => $3)
-      returning solicitud_id, email`,
+      returning email`,
     [hashToken(cookie), SESION_INACTIVIDAD_MINUTOS, SESION_MAXIMO_MINUTOS],
   );
-  if (!rows[0]) return null;
-  let email = rows[0].email;
-  if (rows[0].solicitud_id) {
-    const r = await pool.query<{ email: string }>('select email from pagos.cons_solicitudes where id = $1', [rows[0].solicitud_id]);
-    email = r.rows[0]?.email ?? null;
-  }
+  const email = rows[0]?.email;
   return email ? { email, emailCanonico: emailCanonico(email) } : null;
 }
 
@@ -336,6 +332,8 @@ async function aplicarVencimiento(s: FilaSolicitud): Promise<FilaSolicitud> {
   if (s.estado !== 'aprobada' || !s.aprobacion_vence) return s;
   const { rows } = await pool.query<{ vencida: boolean }>(`select $1::date < ${SQL_HOY} as vencida`, [s.aprobacion_vence]);
   if (!rows[0].vencida) return s;
+  // Con un pago sin resolver no se vence: el banco puede acreditarlo en los próximos días.
+  if ((await ordenesPendientes(pool, MODULO, [s.id])).length) return s;
   const client = await pool.connect();
   try {
     await client.query('begin');
@@ -393,6 +391,23 @@ export async function documentos(id: string, { incluirReemplazados = false } = {
     [id],
   );
   return rows;
+}
+
+/**
+ * Requisitos obligatorios que faltan (o tienen un valor inválido) en la solicitud, calculados con los datos y documentos ACTUALES.
+ * Se usa al enviar y al aprobar, dentro de la transacción y con la fila bloqueada: es la misma regla que ve el formulario
+ * (requisitosPendientes de packages/shared) y que, como última barrera, vuelve a exigir Postgres (migración 0022).
+ */
+export async function requisitosFaltantes(s: Pick<FilaSolicitud, "id" | "tipo" | "datos">): Promise<{ claves: string[]; mensajes: string[]; texto: string }> {
+  const tipo = await tipoPublico(await configModulo(), s.tipo);
+  const docs = await documentos(s.id);
+  const m = mensajesPendientes(
+    tipo.requisitos,
+    s.datos,
+    docs.map((d) => d.requisito),
+    docs.filter((d) => !d.vence_en).map((d) => d.requisito),
+  );
+  return { claves: m.map((x) => x.clave), mensajes: m.map((x) => x.mensaje), texto: m.map((x) => x.mensaje).join(' ') };
 }
 
 export const documentoPublico = (d: FilaDocumento): DocumentoSolicitud => ({
@@ -530,7 +545,8 @@ export async function avisar(mail: Parameters<typeof plantilla>[0]): Promise<boo
     await enviarCorreo(plantilla(mail));
     return true;
   } catch (e) {
-    console.error(`No se pudo enviar el mail "${mail.asunto}": ${(e as Error).message}`);
+    // Sin el asunto: el de verificación lleva el código.
+    console.error(`No se pudo enviar un mail: ${(e as Error).message}`);
     return false;
   }
 }

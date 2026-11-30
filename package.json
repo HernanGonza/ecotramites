@@ -9,6 +9,7 @@
     "dev:api": "node scripts/dev.mjs api",
     "dev:relevamiento": "npm run dev -w @botonera/relevamiento",
     "dev:web": "node scripts/dev.mjs web",
+    "test": "npm run test -w @botonera/api",
     "build": "npm run build -w @botonera/web && npm run build -w @botonera/admin && npm run build -w @botonera/paneles && npm run build -w @botonera/sistema && npm run build -w @botonera/api",
     "migrate": "npm run migrate -w @botonera/api",
     "clave-botonera": "npm run clave-botonera -w @botonera/api",
@@ -22,7 +23,7 @@
     "db:local": "node scripts/db-local.mjs",
     "pagos:conciliar": "npm run pagos:conciliar -w @botonera/api"
   },
-  "dependencies": {
+  "devDependencies": {
     "clickdepago-mcp-server": "^1.0.0"
   }
 }

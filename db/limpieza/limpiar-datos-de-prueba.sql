@@ -22,10 +22,11 @@
 --   2. Para borrar de verdad: cambiar la última línea `rollback;` por `commit;` y ejecutar de nuevo.
 --   Es una sola transacción: si algo falla, no se borra nada.
 --
--- BACKUP (en el server, antes del paso 2; ajustar host/usuario):
---   pg_dump "$DATABASE_URL_ADMIN" -n pagos -t public.fito_titulares -t public.fito_vinculos \
---     -t public.fito_certificados -t public.fitosanitarios_domisanitarios -t 'public.cons_*' -t 'public.res_*' \
---     -Fc -f backup-pagos-$(date +%Y%m%d).dump
+-- BACKUP (en el server, antes del paso 2; ajustar host/usuario). La base COMPLETA y los roles: un recorte por
+-- tablas no incluye funciones ni secuencias y no se puede restaurar solo.
+--   pg_dumpall --roles-only -d "$DATABASE_URL_ADMIN" > roles-$(date +%Y%m%d).sql
+--   pg_dump "$DATABASE_URL_ADMIN" -Fc -f base-$(date +%Y%m%d).dump
+--   Guardar fuera de esa máquina, junto con una copia de los archivos de Storage, y probar la restauración.
 --
 -- ARCHIVOS (después del commit): vaciar los tres buckets desde Studio (/studio/ → Storage → cada bucket →
 --   seleccionar todo → Delete). No borrar los buckets (los crean las migraciones). No conviene

@@ -126,19 +126,23 @@ export async function crearRenovaciones(persona: { email: string; emailCanonico:
 }
 
 /**
- * ¿Se puede aprobar sola? Sí si no cambió ningún dato respecto de lo registrado, no se subió ningún
- * documento nuevo y ningún documento con vencimiento está vencido.
+ * ¿Se puede aprobar sola? Sí si no cambió ningún dato respecto de lo registrado, cada documento es el mismo
+ * archivo **con el mismo vencimiento** que en la solicitud anterior y ninguno está vencido.
  */
-export async function renovacionSinCambios(s: FilaSolicitud): Promise<boolean> {
+export async function renovacionSinCambios(s: FilaSolicitud, db: Pick<PoolClient, 'query'> = pool): Promise<boolean> {
   if (!s.renueva_certificado_id) return false;
-  const f = await fuente(pool, s.renueva_certificado_id, s.email_canonico ?? '');
+  const f = await fuente(db, s.renueva_certificado_id, s.email_canonico ?? '');
   const claves = new Set([...Object.keys(f.datos), ...Object.keys(s.datos)]);
   for (const k of claves) if ((f.datos[k] ?? '').trim() !== (s.datos[k] ?? '').trim()) return false;
-  const { rows } = await pool.query<{ nuevo: boolean; vencido: boolean }>(
-    `select coalesce(bool_or(origen_documento_id is null), false) as nuevo,
-            coalesce(bool_or(vence_en is not null and vence_en < public.fito_hoy()), false) as vencido
-       from pagos.fito_documentos where solicitud_id = $1 and reemplazado_en is null`,
-    [s.id],
+  const anteriores = [f.certificadoSolicitudId, f.vinculoSolicitudId].filter(Boolean);
+  const { rows } = await db.query<{ cambiado: boolean; vencido: boolean }>(
+    `select coalesce(bool_or(not exists (
+              select 1 from pagos.fito_documentos o
+               where o.solicitud_id = any($2) and o.requisito = d.requisito and o.ruta = d.ruta
+                 and o.vence_en is not distinct from d.vence_en)), false) as cambiado,
+            coalesce(bool_or(d.vence_en is not null and d.vence_en < public.fito_hoy()), false) as vencido
+       from pagos.fito_documentos d where d.solicitud_id = $1 and d.reemplazado_en is null`,
+    [s.id, anteriores],
   );
-  return !rows[0].nuevo && !rows[0].vencido;
+  return !rows[0].cambiado && !rows[0].vencido;
 }

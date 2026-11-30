@@ -1,3 +1,4 @@
+import Cargando from '@botonera/marca/Cargando';
 import { useEffect, useState, type FormEvent } from 'react';
 import { confirmar } from '@/lib/alertas';
 import { api } from './sesion';
@@ -54,7 +55,7 @@ export default function Mantenimiento() {
     await guardar('mantenimiento', { activo, mensaje }, activo ? 'Mantenimiento activado.' : 'Mantenimiento desactivado: la página vuelve a funcionar.');
   }
 
-  if (!config) return error ? <p role="alert" className="text-destructive">{error}</p> : <p className="text-muted-foreground">Cargando…</p>;
+  if (!config) return error ? <p role="alert" className="text-destructive">{error}</p> : <Cargando />;
   const { mantenimiento, aviso } = config;
 
   return (

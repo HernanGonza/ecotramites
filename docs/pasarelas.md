@@ -128,6 +128,14 @@ Recorre las órdenes con cuenta y referencia que quedaron sin resolver y le preg
 - Se borró el adaptador viejo de un solo proveedor (`core/payments/index.ts`, `mock.ts`, `provider.ts`): el flujo real es `core/pagos-online.ts` + `core/payments/macroclick.ts`.
 - **Guarda de arranque:** en producción con macroclick, la API no arranca si falta algún dato de la cuenta de un módulo (`exigirCuentasDePago`, mensaje con las variables que faltan). Probado.
 
+## Consulta de transacciones HABILITADA (2026-11-17)
+El banco habilitó los endpoints que daban 403 (medios de pago, listado y consulta de transacciones) en el sandbox, cuenta FITOSANITARIO. Verificado: `list_payment_methods` y `list_transactions` responden; `confirmarPago` contra el banco real da: pago aprobado con monto exacto → pagado; monto distinto → no se confirma ("Monto distinto"); orden creada sin pagar (estado CREADA) → pendiente; referencia inexistente → desconocida. `npm run pagos:conciliar` contra el banco real corre sin errores (la orden del botón sigue pendiente porque nunca se pagó). **Falta:** lo mismo para FORESTAL y para producción (confirmar con el banco).
+
+### Ciclo completo probado (2026-11-17)
+Botón "Pagar la tasa" → página del banco (sandbox) → tarjeta de prueba aprobada → "Tu pago se procesó correctamente" → vuelta a `/pagar/retorno` (muestra "Estamos confirmando tu pago", porque en localhost el aviso del banco no puede llegar) → `npm run pagos:conciliar`: el banco la informa REALIZADA con el monto exacto → orden pagada, pago y comprobante `REC-…`, solicitud **emitida**, certificado emitido y mail "pago recibido y certificado emitido". La conciliación rescata el pago aunque nunca llegue el aviso.
+**Error encontrado y corregido en esa prueba:** `conciliar-pagos.ts` corría solo, sin cargar los módulos, así que no tenía registrado el enganche de fitosanitarios: la orden quedaba pagada y la solicitud sin emitir, **sin ninguna marca**. Ahora (1) el script carga los tres módulos y (2) si un cobro se confirma y no hay módulo registrado, la orden queda con `requiere_revision` y se avisa en Estado del sistema. **Circuito repetido desde cero (2026-11-17)** con una solicitud real: código por mail → solicitud → envío (sin completar: 400 con la lista de pendientes; con DNI inválido tampoco deja) → datos y documentos → envío → técnico toma y aprueba (el sistema crea al titular con los datos del formulario) → pago en el sandbox → conciliación → emitida + mail final. Ver el mail en la bandeja de prueba. **Segundo error corregido:** la bandeja leía el archivo de mails solo al arrancar la API, así que los mails mandados por otro proceso (la conciliación y las tareas del cron, que corren con `docker compose exec`) no aparecían, y dos procesos podían repetir el id; ahora la bandeja relee el archivo compartido (`MAIL_BUZON_ARCHIVO`).
+También se vio que si el módulo no puede completar la solicitud (p. ej. sin titular) el cobro se conserva y queda a revisión.
+
 ## Prueba del botón contra el sandbox (2026-11-16)
 Base local, solicitud aprobada de fitosanitarios, API con `PAYMENT_PROVIDER=macroclick` y la cuenta real de sandbox: el clic en "Pagar la tasa" crea la orden pendiente (cuenta FITOSANITARIO, importe $15.000 calculado por el servidor) y el navegador llega a `sandboxpp.asjservicios.com.ar` con "Tasa - solicitud FITO-…" y total $15.000,00. No se pagó con tarjeta (ya está verificado el pago real del formulario, y la confirmación depende de que el banco habilite la consulta).
 
@@ -153,3 +161,14 @@ Base local, solicitud aprobada de fitosanitarios, API con `PAYMENT_PROVIDER=macr
 - MCP `clickdepago` (en `.mcp.json`, configurado como el README; `create_payment_link` falla porque no manda `back_url`).
 - Correr scripts con `env -i PATH="$PATH" HOME="$HOME" node --env-file=.env ...`: el shell puede tener variables `PAGOS_*`
   viejas que pisan el `.env`.
+
+## Confirmación desde la página de retorno (2026-11-17)
+La página de retorno consulta `GET /api/pagos/orden/:ref/estado` cada 3 s. Si la orden sigue `pendiente`, ese endpoint le pregunta al banco (`procesarAviso`: estado REALIZADA + monto exacto, igual que el aviso y la conciliación) y devuelve el estado ya actualizado. Así el pago se confirma en segundos aunque falte la URL de aviso en el panel del banco o el cron. No cree nada del navegador: solo usa la referencia. Límites: una consulta por orden cada 5 s y 30 por minuto en todo el sistema. Probado contra el banco sandbox: orden pendiente → pagada con el primer pedido, sin correr la conciliación. La conciliación diaria y el aviso del banco siguen siendo la red de seguridad (pago hecho pero el cliente nunca vuelve a la página).
+
+## Reglas desde el 30/11/2026
+- **Doble pago**: antes de abrir un pago se consulta al banco por los intentos anteriores; si hay uno sin confirmar (5 días), la persona tiene que pedir expresamente iniciar otro.
+- **Vencimiento**: una aprobación con un pago sin resolver no pasa a `vencida` durante esos 5 días (pero ya no admite pagos nuevos).
+- **A revisión** (`datos.requiere_revision` y `motivo_revision`, visible en Recaudaciones): monto distinto, devolución o anulación, o trámite que no se pudo completar. El certificado no se revoca solo.
+- **Conciliación**: cada 15 minutos. Revisa también las pagadas de los últimos 60 días, una vez por día.
+- **Banco**: solo un 200 o un 404 cuentan como respuesta. Se guarda la respuesta del banco en `pagos.pagos.payload`.
+- **Sin cuotas**: siempre se paga el total que fija el servidor; si el banco informa otro importe, queda a revisión.

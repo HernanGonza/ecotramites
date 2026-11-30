@@ -3,6 +3,7 @@
  * solicitud y entra con una sesión (cookie HttpOnly). Para volver, canjea un enlace de un solo uso
  * que le llega por mail (`POST /sesion`). Ver apps/api/src/modules/consultores/docs/mails-y-seguridad.md.
  */
+import type { PoolClient } from 'pg';
 import { createHash, randomUUID } from 'node:crypto';
 import express, { Router, type NextFunction, type Request, type Response } from 'express';
 import { pool } from '../../db.js';
@@ -11,7 +12,7 @@ import { emailCanonico, emailValido, normalizarEmail, pedirCodigo, verificarCodi
 import { renovacionSinCambios } from './renovaciones.js';
 import { emitirCertificado, pdfDeCertificado, urlVerificacion } from './certificados.js';
 import { registrarPagoSimulado } from '../../core/pago-simulado.js';
-import { ErrorPago, iniciarPago, registrarEnganchePago } from '../../core/pagos-online.js';
+import { ErrorPago, iniciarPago, registrarEnganchePago, revisarPagosPendientes, marcarRevision } from '../../core/pagos-online.js';
 import { esRepresentante } from './titulares.js';
 import {
   BUCKET,
@@ -48,6 +49,7 @@ import {
   tiposPublicos,
   vencerAnteriores,
   type FilaSolicitud,
+  requisitosFaltantes,
 } from './solicitudes.js';
 import { consultores as c } from '@botonera/shared';
 const { errorDeValor, estadosEditables, formatosDocumento, maxBytesDocumento } = c;
@@ -82,9 +84,9 @@ export function leerCookie(req: Request): string {
 }
 
 /** HttpOnly (el JavaScript no la ve) y SameSite=Strict (no viaja en pedidos de otros sitios). */
-export function ponerCookie(res: Response, valor: string) {
+export function ponerCookie(res: Response, valor: string, maxAge = SESION_MAXIMO_MINUTOS * 60) {
   const ruta = cookieSegura() ? '/' : '/api/consultores'; // __Host- exige Path=/
-  res.append('Set-Cookie', `${nombreCookie()}=${valor}; Path=${ruta}; HttpOnly; SameSite=Strict; Max-Age=${SESION_MAXIMO_MINUTOS * 60}${cookieSegura() ? '; Secure' : ''}`);
+  res.append('Set-Cookie', `${nombreCookie()}=${valor}; Path=${ruta}; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${cookieSegura() ? '; Secure' : ''}`);
 }
 
 function origenesPermitidos(): string[] {
@@ -125,7 +127,8 @@ async function conSesion(req: Request, res: Response, next: NextFunction) {
     const cookie = leerCookie(req);
     let s = cookie ? await solicitudPorSesion(cookie) : null;
     // Si piden una solicitud concreta (cabecera X-Solicitud, desde "Mis certificados") y no es la de la cookie,
-    // se abre la pedida cuando es del mismo mail: la sesión de una solicitud también vale como sesión de persona.
+    // solo una sesión de persona (entró con un código)
+    // puede abrir otra de sus solicitudes.
     const numero = req.get('x-solicitud');
     if (cookie && numero && s?.numero !== numero) {
       const persona = await personaPorSesion(cookie);
@@ -384,8 +387,8 @@ publicoRouter.post('/sesion', async (req, res, next) => {
 publicoRouter.get('/sesion/estado', async (req, res, next) => {
   try {
     const cookie = leerCookie(req);
-    const persona = cookie ? await personaPorSesion(cookie) : null;
-    const segundos = persona ? await segundosDeSesion(cookie) : null;
+    const viva = cookie ? (await solicitudPorSesion(cookie)) ?? (await personaPorSesion(cookie)) : null;
+    const segundos = viva ? await segundosDeSesion(cookie) : null;
     if (segundos === null) {
       res.status(401).json({ error: 'Tu sesión venció o el enlace ya no vale. Pedí uno nuevo con tu mail.', codigo: 'enlace_invalido' });
       return;
@@ -424,6 +427,8 @@ publicoRouter.put('/solicitud/datos', conSesion, async (req, res, next) => {
     }
     const cambiados = Object.keys({ ...datos, ...s.datos }).filter((k) => (datos[k] ?? '') !== (s.datos[k] ?? ''));
     await enTransaccion(async (client) => {
+      // Con la fila bloqueada: si se envió desde otra pestaña, ya no se puede modificar.
+      exigirEditable(await bloquear(client, s.id));
       await client.query('update pagos.cons_solicitudes set datos = $2, updated_at = now() where id = $1', [s.id, datos]);
       // Corregir un dato observado da la observación por resuelta.
       if (cambiados.length) {
@@ -482,7 +487,7 @@ publicoRouter.put(
       const ruta = `solicitudes/${s.id}/${requisito.clave}/${randomUUID()}.${extension[mime]}`;
       await subirArchivo(BUCKET, ruta, contenido, mime);
       await enTransaccion(async (client) => {
-        await bloquear(client, s.id);
+        exigirEditable(await bloquear(client, s.id));
         await client.query(
           `update pagos.cons_documentos set reemplazado_en = now()
             where solicitud_id = $1 and requisito = $2 and reemplazado_en is null`,
@@ -516,10 +521,13 @@ publicoRouter.put('/solicitud/documentos/:requisito/vencimiento', conSesion, asy
     const requisito = tipo.requisitos.find((r) => r.clave === req.params.requisito && r.tipo === 'documento' && r.venceEn);
     if (!requisito) throw new ErrorSolicitud(400, 'Ese documento no tiene fecha de vencimiento.');
     const venceEn = leerVencimiento(String(req.body?.venceEn ?? ''), true);
-    const { rowCount } = await pool.query(
-      'update pagos.cons_documentos set vence_en = $3 where solicitud_id = $1 and requisito = $2 and reemplazado_en is null',
-      [s.id, requisito.clave, venceEn],
-    );
+    const { rowCount } = await enTransaccion(async (client) => {
+      exigirEditable(await bloquear(client, s.id));
+      return client.query(
+        'update pagos.cons_documentos set vence_en = $3 where solicitud_id = $1 and requisito = $2 and reemplazado_en is null',
+        [s.id, requisito.clave, venceEn],
+      );
+    });
     if (!rowCount) throw new ErrorSolicitud(404, 'Primero subí el documento.');
     res.json(await solicitudPublica(s));
   } catch (e) {
@@ -553,7 +561,8 @@ publicoRouter.post('/solicitud/enviar', conSesion, async (_req, res, next) => {
     exigirEditable(s);
     const actual = await solicitudPublica(s);
     if (actual.pendientes.length) {
-      res.status(400).json({ error: 'Faltan requisitos por completar.', pendientes: actual.pendientes });
+      const f = await requisitosFaltantes(s);
+      res.status(400).json({ error: f.texto || 'Faltan requisitos por completar.', pendientes: actual.pendientes, mensajes: f.mensajes });
       return;
     }
     // Una renovación solo la envía quien sigue siendo representante del titular (pudo haber sido dado de baja desde que la armó).
@@ -561,12 +570,16 @@ publicoRouter.post('/solicitud/enviar', conSesion, async (_req, res, next) => {
       throw new ErrorSolicitud(403, 'Ya no sos representante de este titular: no podés enviar la renovación.');
     }
     const reenvio = s.estado === 'observada';
-    const sinRevision = s.tipo_solicitud === 'renovacion' && !reenvio && (await renovacionSinCambios(s));
+    let sinRevision = false;
     const { aprobacionDias = 30 } = (await configModulo()).solicitud;
     const { rows: plazo } = await pool.query<{ d: string }>(`select (${SQL_HOY} + $1::int)::text as d`, [aprobacionDias]);
     await enTransaccion(async (client) => {
       const fila = await bloquear(client, s.id);
       exigirEditable(fila);
+      sinRevision = fila.tipo_solicitud === 'renovacion' && !reenvio && (await renovacionSinCambios(fila, client));
+      // Segunda comprobación, ya con la fila bloqueada: lo que se controló arriba pudo cambiar mientras tanto (otra pestaña, un documento reemplazado).
+      const faltan = await requisitosFaltantes(fila);
+      if (faltan.claves.length) throw new ErrorSolicitud(400, faltan.texto);
       // Al reenviar, las observaciones generales se dan por atendidas.
       await client.query(
         'update pagos.cons_observaciones set resuelta_en = now() where solicitud_id = $1 and requisito is null and resuelta_en is null',
@@ -609,17 +622,19 @@ publicoRouter.post('/solicitud/enviar', conSesion, async (_req, res, next) => {
 publicoRouter.post('/solicitud/pagar', conSesion, async (req, res, next) => {
   try {
     const s = solicitudDe(res);
+    await comoSolicitud(revisarPagosPendientes(MODULO, [s.id]));
     const iniciado = await enTransaccion(async (client) => {
       const fila = await bloquear(client, s.id);
       if (fila.estado !== 'aprobada') throw new ErrorSolicitud(409, 'La solicitud tiene que estar aprobada para poder pagarla.');
+      await exigirAprobacionVigente(client, fila);
       const importe = (await tipoPublico(await configModulo(), fila.tipo)).importeCentavos;
       try {
         return await iniciarPago(client, {
           moduloSlug: MODULO, refId: fila.id, identificador: fila.numero, importeCentavos: importe ?? 0,
-          descripcion: `Tasa - solicitud ${fila.numero}`, ip: ipDe(req), datos: { tipo: fila.tipo },
+          descripcion: `Tasa - solicitud ${fila.numero}`, ip: ipDe(req), datos: { tipo: fila.tipo }, reintentar: req.body?.reintentar === true,
         });
       } catch (e) {
-        if (e instanceof ErrorPago) throw new ErrorSolicitud(e.status, e.message);
+        if (e instanceof ErrorPago) throw new ErrorSolicitud(e.status, e.message, e.codigo);
         throw e;
       }
     });
@@ -628,6 +643,18 @@ publicoRouter.post('/solicitud/pagar', conSesion, async (req, res, next) => {
     next(e);
   }
 });
+
+/** No se cobra una aprobación ya vencida, aunque un intento anterior la mantenga abierta. */
+async function exigirAprobacionVigente(client: PoolClient, fila: FilaSolicitud) {
+  const { rows } = await client.query<{ vencida: boolean }>(`select $1::date < ${SQL_HOY} as vencida`, [fila.aprobacion_vence]);
+  if (rows[0].vencida) throw new ErrorSolicitud(409, 'La aprobación venció: ya no se puede pagar. Iniciá una solicitud nueva.');
+}
+
+/** Los errores del pago online se responden como los demás errores de la solicitud. */
+const comoSolicitud = <T>(p: Promise<T>) =>
+  p.catch((e) => {
+    throw e instanceof ErrorPago ? new ErrorSolicitud(e.status, e.message, e.codigo) : e;
+  });
 
 // Cuando el banco confirma el pago (dentro de la transacción de core/pagos-online.ts): cada solicitud de la orden pasa a
 // pagada y se emite su certificado. Una orden puede traer varias (pago de un lote): cada una va en su propio savepoint, así
@@ -654,7 +681,7 @@ registrarEnganchePago(MODULO, {
     }
     if (fallas.length === ids.length) throw new Error(fallas.join('; ')); // nada se pudo completar: lo marca el núcleo
     if (fallas.length) {
-      await client.query('update pagos.ordenes_pago set datos = datos || $2::jsonb where id = $1', [orden.id, JSON.stringify({ requiere_revision: true, fallidas: fallas })]);
+      await marcarRevision(client, orden.id, `Cobrado sin completar ${fallas.length} de ${ids.length} solicitudes.`, { fallidas: fallas });
       console.error(`[pagos] orden ${orden.id}: ${fallas.length} de ${ids.length} solicitudes no se pudieron completar: ${fallas.join('; ')}`);
     }
     const fecha = (d: string) => d.split('-').reverse().join('/');

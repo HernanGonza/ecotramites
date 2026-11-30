@@ -9,8 +9,9 @@
  *
  * MAIL_FROM_NOMBRE es cómo se ve el remitente.
  */
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 import { guardarMail } from './buzon-correo.js';
+import { emailValido } from './email.js';
 
 export interface Mail {
   para: string;
@@ -40,12 +41,15 @@ export const correoEnConsola = () => via() === 'consola';
 
 /** Falla al arrancar en producción si el mail va a la consola (imprimiría códigos y enlaces en los logs). */
 export function exigirCorreoReal() {
+  if (process.env.NODE_ENV === 'production' && !via()) {
+    throw new Error('Falta configurar el correo (Gmail o Microsoft 365): sin eso nadie recibe su código ni sus avisos.');
+  }
   if (process.env.NODE_ENV === 'production' && via() === 'consola') {
     throw new Error('MAIL_PROVIDER=consola no se puede usar en producción: imprimiría los códigos y enlaces en los logs.');
   }
 }
 
-let transporte: nodemailer.Transporter | null = null;
+let transporte: Transporter | null = null;
 
 async function enviarGmail(m: Mail) {
   transporte ??= nodemailer.createTransport({
@@ -59,7 +63,7 @@ async function enviarGmail(m: Mail) {
   try {
     await transporte.sendMail({
       from: { name: nombreRemitente(), address: env('GMAIL_USER') },
-      to: m.para,
+      to: { name: '', address: m.para },
       subject: m.asunto,
       text: m.texto,
       html: m.html,
@@ -107,6 +111,8 @@ async function enviarMicrosoft(m: Mail) {
 }
 
 export async function enviarCorreo(m: Mail): Promise<void> {
+  // Última barrera: nunca más de un destinatario, venga la dirección de donde venga.
+  if (!emailValido(m.para)) throw new ErrorCorreo('La dirección de destino no es válida.');
   switch (via()) {
     case 'consola':
       guardarMail(m);

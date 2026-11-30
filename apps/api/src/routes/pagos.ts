@@ -8,14 +8,15 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { Router, type Request } from 'express';
 import { cuentaDesdeEnv } from '../core/payments/macroclick.js';
 import { esPedidoLocal } from '../core/pago-simulado.js';
-import { REFERENCIA, estadoDeReferencia, procesarAviso } from '../core/pagos-online.js';
+import { REFERENCIA, estadoConfirmando, procesarAviso } from '../core/pagos-online.js';
 
 export const pagosRouter = Router();
 
 // Tope por IP en memoria (frena un barrido; con varias instancias, ponerlo también en el proxy).
 const pedidos = new Map<string, { n: number; desde: number }>();
-function demasiados(req: Request, max = 120): boolean {
-  const ip = req.ip ?? 'desconocida';
+function demasiados(req: Request, uso: 'estado' | 'aviso_invalido', max: number): boolean {
+  // Contadores separados: las consultas de quienes esperan su pago no pueden hacer rechazar los avisos del banco.
+  const ip = `${uso}:${req.ip ?? 'desconocida'}`;
   const ahora = Date.now();
   const p = pedidos.get(ip);
   if (!p || ahora - p.desde > 60_000) {
@@ -38,7 +39,6 @@ function referenciaDelAviso(body: unknown): string | null {
 
 pagosRouter.post('/webhook/:cuenta/:token', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  if (demasiados(req)) return void res.status(429).json({ ok: false });
   // Siempre la misma respuesta 200: no se le cuenta a quien sondea qué cuentas, tokens u órdenes existen.
   res.json({ ok: true });
   try {
@@ -50,7 +50,8 @@ pagosRouter.post('/webhook/:cuenta/:token', async (req, res) => {
       return;
     }
     if (!tokenIgual(String(req.params.token), cuenta.webhookToken)) {
-      console.warn(`[pagos] aviso con token incorrecto para la cuenta ${nombre}`);
+      // Solo se limita a quien no conoce el token; un aviso legítimo nunca se descarta.
+      if (!demasiados(req, 'aviso_invalido', 20)) console.warn(`[pagos] aviso con token incorrecto para la cuenta ${nombre}`);
       return;
     }
     const ref = referenciaDelAviso(req.body);
@@ -65,8 +66,8 @@ pagosRouter.post('/webhook/:cuenta/:token', async (req, res) => {
 pagosRouter.get('/orden/:ref/estado', async (req, res, next) => {
   try {
     res.setHeader('Cache-Control', 'no-store');
-    if (demasiados(req, 300)) return void res.status(429).json({ error: 'Demasiados pedidos.' });
-    const estado = await estadoDeReferencia(String(req.params.ref));
+    if (demasiados(req, 'estado', 600)) return void res.status(429).json({ error: 'Demasiados pedidos.' });
+    const estado = await estadoConfirmando(String(req.params.ref));
     if (!estado) return void res.status(404).json({ error: 'No encontramos ese pago.' });
     res.json({ estado });
   } catch (e) {

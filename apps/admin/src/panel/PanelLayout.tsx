@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, type CSSProperties } from 'react';
+import { inicioEcotramites } from './ingreso';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import florLapacho from '@botonera/marca/logos/flor-lapacho.svg';
@@ -92,6 +93,7 @@ function PieUsuario() {
   return (
     <>
       <div className="border-t" />
+      <a href={inicioEcotramites} className="text-sm text-verde-700 hover:underline">← Inicio de ECOtrámites</a>
       <div className="flex min-w-0 items-center gap-3">
         <Avatar className="size-10 rounded-lg after:rounded-lg">
           <AvatarFallback className="rounded-lg">{iniciales}</AvatarFallback>

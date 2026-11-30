@@ -83,6 +83,22 @@ export async function buscarOCrearTitular(
   return creado.rows[0].id;
 }
 
+/** El titular que ya tiene ese DNI o CUIT y las casillas que hoy lo representan, si lo hay. */
+export async function titularExistente(identificador: string | undefined): Promise<{ id: string; nombre: string; correos: string[] } | null> {
+  const doc = clasificarDocumento(identificador);
+  if (!doc) return null;
+  const { rows } = await pool.query<{ id: string; nombre: string; correos: string[] }>(
+    `select t.id, t.nombre,
+            coalesce(array_agg(v.email order by v.email) filter (where v.email is not null), '{}') as correos
+       from public.res_titulares t
+       left join public.res_vinculos v on v.titular_id = t.id and v.baja_en is null
+      where t.dni = $1::text or t.cuit = $2::text
+      group by t.id, t.nombre limit 1`,
+    [doc.dni, doc.cuit],
+  );
+  return rows[0] ?? null;
+}
+
 /** Crea el vínculo mail ↔ titular si no hay uno activo (la aprobación de un técnico es la prueba de identidad). */
 export async function vincular(client: PoolClient, titularId: string, s: Pick<FilaSolicitud, 'id' | 'email'>, tecnico: QuienAprueba): Promise<number> {
   const canonico = emailCanonico(s.email);

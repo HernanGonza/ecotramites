@@ -1,0 +1,11 @@
+{
+  "name": "@ecologia/sso-kit-node",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Copia de ecoportal/kit/node: verificación de pases y rutas /sso/acceso y /sso/login. No editar acá.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": { ".": { "types": "./src/index.d.ts", "default": "./src/index.js" } },
+  "dependencies": { "jose": "^6.0.0" },
+  "peerDependencies": { "express": "^4.18.0 || ^5.0.0" }
+}

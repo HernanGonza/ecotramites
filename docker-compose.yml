@@ -16,7 +16,12 @@ services:
       NODE_ENV: production
       PORT: "3001"
       # Cadena de proxies delante de la API: HAProxy -> nginx de ecodatos -> nginx de pagos. Verificar en el server.
-      TRUST_PROXY: ${TRUST_PROXY:-3}
+      TRUST_PROXY: ${TRUST_PROXY:-2}
+      PORTAL_URL: ${PORTAL_URL:-}
+      SSO_ISSUER: ${SSO_ISSUER:-}
+      SSO_JWKS_URL: ${SSO_JWKS_URL:-}
+      SSO_AUDIENCE: ${SSO_AUDIENCE:-ecotramites}
+      LOGIN_ECODATOS: ${LOGIN_ECODATOS:-true}
     expose:
       - "3001"
     healthcheck:

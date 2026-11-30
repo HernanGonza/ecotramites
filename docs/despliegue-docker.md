@@ -30,8 +30,9 @@ typecheck de la API, y en local el circuito aprobada → pago simulado → certi
 
 ## Pasos en el server (VM de ecodatos)
 1. Clonar el repo y crear `.env` a partir de `.env.ecodatos.example` (DB, Supabase, `VERIFICACION_SECRETO`, etc.).
-   Tiene que traer `COMPOSE_FILE=docker-compose.yml:docker-compose.prueba.yml:docker-compose.ecodatos.yml`.
-2. Migraciones: `select count(*) from pagos._migraciones;` debe dar 18 (ver `docs/lunes.md`). Sin las 18 la API no arranca.
+   Para una instalación **de prueba**, agregar `docker-compose.prueba.yml` a `COMPOSE_FILE` y definir `MAIL_PANEL_CLAVE`
+   (sin ella la bandeja responde 403). Nunca en `ecotramites.ecologia.misiones.gob.ar`: la API no arranca.
+2. Migraciones: `select count(*) from pagos._migraciones;` debe dar 23 (ver `docs/lunes.md`). Si falta alguna la API no arranca.
 3. `docker compose up -d --build`
 4. Pegar `docker/ecodatos-nginx-pagos.conf` dentro del `server { }` de `ecodatos/infra/nginx/nginx.conf` (junto a wiki y claves)
    y recargar: `docker exec app-formularios-nginx nginx -t && docker exec app-formularios-nginx nginx -s reload`.
@@ -41,9 +42,10 @@ typecheck de la API, y en local el circuito aprobada → pago simulado → certi
    `/pagos/tecnicos/`, `/pagos/recaudaciones/` y `/pagos/administracion/` con usuarios reales de Ecodatos.
 6. Verificar `TRUST_PROXY`: la cadena es HAProxy → nginx de ecodatos → nginx de pagos → API (por defecto `3`). Si la IP que ve
    la API es la de un proxy (o se puede falsear `X-Forwarded-For`), corregir. Ver `mails-y-seguridad.md` del módulo de fitosanitarios.
-7. Cron diario en el host: `docker compose exec -T api npm run fitosanitarios:tareas` (idem `consultores:tareas`, `reservas:tareas`) y, con la pasarela real, `docker compose exec -T api npm run pagos:conciliar` (sale con código 1 si el banco no responde).
+7. Cron diario en el host: `docker compose exec -T api npm run fitosanitarios:tareas` (idem `consultores:tareas`, `reservas:tareas`) y, con la pasarela real, `docker compose exec -T api npm run pagos:conciliar` (sale con código 1 si el banco no responde). La conciliación, cada 15 minutos.
 
-## Verificar TRUST_PROXY (medido el 2026-11-16: está mal)
+## Verificar TRUST_PROXY (medido el 2026-11-16: estaba mal; ahora 2 hasta que el gateway informe la IP)
+Resultado del diagnóstico: conexión directa `172.22.0.3` (nginx de pagos), `X-Forwarded-For: 10.0.0.20, 172.18.0.8` (gateway, nginx de ecodatos). Hay **2 proxies de confianza**, y la IP del cliente no llega: el gateway 10.0.0.20 no la agrega. Por eso `TRUST_PROXY=2` (no falsificable, pero todos figuran como 10.0.0.20) y, cuando el gateway agregue `X-Forwarded-For` (HAProxy: `option forwardfor`), `TRUST_PROXY=3`.
 Síntomas vistos en el server: desde el navegador la IP guardada es siempre `10.0.0.20` (el gateway) y con `curl -H "X-Forwarded-For: 9.9.9.9"` la API guarda `9.9.9.9`.
 Significa dos cosas: (1) el gateway **no le pasa al resto la IP real del cliente** (la oculta o no agrega `X-Forwarded-For`), y (2) `TRUST_PROXY=3` es **más alto** que los proxies reales, así que la API cree lo que escribe el cliente.
 Consecuencias: todos los contribuyentes comparten un mismo tope por IP (uno solo puede bloquear a los demás) y un atacante lo esquiva falsificando el encabezado.

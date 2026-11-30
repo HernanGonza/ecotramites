@@ -1,3 +1,4 @@
+import Cargando from '@botonera/marca/Cargando';
 import { useCallback, useEffect, useState } from 'react';
 import { confirmar } from '@/lib/alertas';
 import { api } from './sesion';
@@ -51,7 +52,7 @@ export default function Modulos() {
         Lo que se apaga desaparece de la página pública y no se puede abrir escribiendo la dirección. Los técnicos de cada área siguen pudiendo terminar lo que tienen en curso. Cada cambio queda en la auditoría.
       </p>
       {error && <p role="alert" className="mb-4 rounded-lg bg-destructive/8 px-4 py-3 text-sm text-destructive">{error}</p>}
-      {!modulos && !error && <p className="text-muted-foreground">Cargando…</p>}
+      {!modulos && !error && <Cargando />}
       {modulos && (
         <ul className="divide-y divide-border rounded-2xl border border-border bg-white">
           {modulos.map((m) => (

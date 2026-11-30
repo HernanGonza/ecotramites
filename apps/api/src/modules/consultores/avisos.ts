@@ -7,6 +7,7 @@
  * con todos los certificados que cruzaron un umbral (una flota de 20 vehículos no manda 20 mails).
  */
 import { pool } from '../../db.js';
+import { ordenesPendientes } from '../../core/pagos-online.js';
 import { avisar, cambiarEstado, enTransaccion, SQL_HOY } from './solicitudes.js';
 import { configRenovacion } from './titulares.js';
 
@@ -104,13 +105,20 @@ export async function vencerAprobaciones(): Promise<number> {
   const { rows } = await pool.query<{ id: string; estado: 'aprobada' }>(
     `select id, estado from pagos.cons_solicitudes where estado = 'aprobada' and aprobacion_vence < ${SQL_HOY}`,
   );
+  let vencidas = 0;
   for (const s of rows) {
     await enTransaccion(async (client) => {
-      await client.query('select 1 from pagos.cons_solicitudes where id = $1 for update', [s.id]);
+      // Se vuelve a comprobar con la fila bloqueada: pudo pagarse mientras corría la tarea.
+      const sigue = await client.query(
+        `select 1 from pagos.cons_solicitudes where id = $1 and estado = 'aprobada' and aprobacion_vence < ${SQL_HOY} for update`,
+        [s.id],
+      );
+      if (!sigue.rowCount || (await ordenesPendientes(client, 'consultores', [s.id])).length) return;
       await cambiarEstado(client, s, 'vencida', { actor: 'sistema', nota: 'La aprobación venció sin que se hiciera el pago.' });
+      vencidas += 1;
     });
   }
-  return rows.length;
+  return vencidas;
 }
 
 export async function procesarTareasDiarias() {

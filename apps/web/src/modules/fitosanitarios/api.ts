@@ -85,7 +85,7 @@ export const api = {
   urlDocumento: (id: number) => `${BASE}/solicitud/documentos/${id}`,
   enviar: () => pedir<SolicitudPublica>('/solicitud/enviar', { method: 'POST' }),
   /** Crea la orden de pago y devuelve el formulario que el navegador envía al banco. */
-  pagar: () => pedir<{ referencia: string; formulario?: FormularioPago }>('/solicitud/pagar', { method: 'POST' }),
+  pagar: (reintentar = false) => pedir<{ referencia: string; formulario?: FormularioPago }>('/solicitud/pagar', json({ reintentar })),
   pagarSimulado: () => pedir<{ ok: true; certificadoId: string; numero: string }>('/solicitud/pagar-simulado', { method: 'POST' }),
   /** Abre el PDF del certificado en otra pestaña (se pide con fetch para que viaje la sesión y el número). */
   abrirCertificado: async () => {
@@ -114,7 +114,7 @@ export const persona = {
   salir: () => pedir<{ ok: true }>('/persona/salir', { method: 'POST' }, sinRedirigir),
   misTitulares: () => pedir<MisTitularesResponse>('/persona/mis-titulares', {}, sinRedirigir),
   /** Paga varias solicitudes aprobadas con una sola orden (el total lo calcula el servidor). */
-  pagar: (numeros: string[]) => pedir<{ referencia: string; formulario?: FormularioPago }>('/persona/pagar', json({ numeros }), sinRedirigir),
+  pagar: (numeros: string[], reintentar = false) => pedir<{ referencia: string; formulario?: FormularioPago }>('/persona/pagar', json({ numeros, reintentar }), sinRedirigir),
   renovar: (certificados: string[]) => pedir<RenovacionResponse>('/persona/renovar', json({ certificados }), sinRedirigir),
   urlPdf: (certificadoId: string) => `${BASE}/persona/certificados/${certificadoId}/pdf`,
   bajaPropia: (titularId: string) => pedir<{ ok: true }>(`/persona/titulares/${titularId}/baja`, json({}), sinRedirigir),

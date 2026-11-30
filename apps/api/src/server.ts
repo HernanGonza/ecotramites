@@ -15,8 +15,11 @@ import { buzonRouter } from './core/buzon-correo.js';
 import { exigirSecretoDeCodigos } from './core/verificacion.js';
 import { moduloActivo } from './core/modulo-activo.js';
 import { exigirMigraciones } from './core/migraciones.js';
+import { exigirConfiguracionSegura } from './core/guardas.js';
+import { crearPortalRouter } from './core/portal.js';
 
 // En producción no se arranca con la configuración de desarrollo.
+exigirConfiguracionSegura();
 exigirCorreoReal();
 exigirSecretoDeCodigos();
 // En producción hay que declarar cuántos proxies hay delante: confiar en cualquier IP privada permitiría falsear X-Forwarded-For desde la red interna.
@@ -48,6 +51,7 @@ app.get('/api/health', (_req, res) => res.json({ ok: true }));
 // Buzón de demostración: solo existe si los mails no se envían (MAIL_PROVIDER=consola, nunca en producción).
 if (correoEnConsola()) app.use('/api/mail', buzonRouter);
 app.use('/api/modulos', modulosRouter);
+app.use('/api/portal', crearPortalRouter());
 app.use('/api/admin', adminRouter);
 app.use('/api/paneles', panelesRouter);
 app.use('/api/sistema', sistemaRouter);

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { confirmar } from '@/lib/alertas';
 import { useSesion, useUsuario } from './sesion';
+import { inicioEcotramites } from './ingreso';
 
 const secciones = [
   { ruta: '/', nombre: 'Módulos' },
@@ -24,6 +25,7 @@ export default function Layout() {
           <img src={logo} alt="Ecología Misiones" className="h-10 w-auto" />
           <span className="rounded-full bg-verde-800 px-3 py-1 text-xs font-medium text-white">Administración del sistema</span>
           <div className="ml-auto flex items-center gap-3">
+            <a href={inicioEcotramites} className="text-sm whitespace-nowrap text-verde-700 hover:underline">← Inicio</a>
             <div className="hidden text-right text-sm leading-tight sm:block">
               <div className="font-medium">{usuario.nombre ?? usuario.email}</div>
               <div className="text-xs text-muted-foreground">Administrador técnico</div>
@@ -31,7 +33,7 @@ export default function Layout() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={async () => (await confirmar({ titulo: '¿Salir?', texto: 'Para volver a entrar vas a necesitar tu usuario de Ecodatos.', boton: 'Salir', icono: 'question' })) && salir()}
+              onClick={async () => (await confirmar({ titulo: '¿Salir?', texto: 'Para volver deberá ingresar nuevamente.', boton: 'Salir', icono: 'question' })) && salir()}
               aria-label="Salir"
               title="Salir"
             >

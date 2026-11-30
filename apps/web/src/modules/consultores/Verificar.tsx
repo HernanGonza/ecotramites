@@ -1,5 +1,6 @@
 // Página pública que abre el QR del certificado: dice si es auténtico y en qué estado está hoy.
 // Datos mínimos (sin DNI, domicilio ni contacto del titular).
+import Cargando from '@botonera/marca/Cargando';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { CircleCheck, CircleX, Clock, Loader2 } from 'lucide-react';
@@ -32,7 +33,7 @@ export default function Verificar() {
       <main className="mx-auto max-w-xl px-4 py-10 sm:px-6">
         <Kicker>Verificación de certificado</Kicker>
         <h1 className="mt-2 mb-6 text-3xl font-medium tracking-tight text-verde-800">Registro de consultores</h1>
-        {!v && !error && <Loader2 className="size-6 animate-spin text-verde-600" />}
+        {!v && !error && <Cargando />}
         {error && (
           <div role="alert" className="rounded-2xl bg-destructive/8 p-5 text-destructive">
             <p className="flex items-center gap-2 font-medium"><CircleX className="size-5" /> {error}</p>

@@ -6,6 +6,7 @@
   "exports": {
     "./marca.css": "./marca.css",
     "./logos/*": "./logos/*",
-    "./tailwind.css": "./tailwind.css"
+    "./tailwind.css": "./tailwind.css",
+    "./Cargando": "./Cargando.tsx"
   }
 }

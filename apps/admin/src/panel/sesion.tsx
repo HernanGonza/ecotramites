@@ -3,6 +3,7 @@
  * instancia). La API (/api/admin/yo) deja pasar solo a admin/superadmin de Ecodatos o a quienes
  * pertenecen al área Recaudaciones.
  */
+import Cargando from '@botonera/marca/Cargando';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { crearSesionEmpleado } from '@botonera/sesion';
@@ -15,7 +16,7 @@ const authLocal = import.meta.env.VITE_AUTH_LOCAL === 'true';
 
 export const supabaseConfigurado = authLocal || !!(url && anon);
 // Un solo lugar sabe con qué se inicia sesión (packages/sesion): hoy Ecodatos, mañana el login central.
-const sesionEmpleado = crearSesionEmpleado(url, anon);
+const sesionEmpleado = crearSesionEmpleado(url, anon, import.meta.env.VITE_API_BASE ?? '/api');
 
 export interface UsuarioPanelFinanciero {
   id: string;
@@ -76,7 +77,6 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       cargar(true);
       return;
     }
-    if (!sesionEmpleado.configurado) return setEstado({ tipo: 'sin-sesion' });
     sesionEmpleado.haySesion().then(cargar);
     // Solo al iniciar o cerrar sesión: renovar el token no cambia los permisos.
     return sesionEmpleado.alCambiar(cargar);
@@ -104,7 +104,7 @@ export function useSesion() {
 export function RequiereSesion({ children }: { children: ReactNode }) {
   const { estado, salir } = useSesion();
   const location = useLocation();
-  if (estado.tipo === 'cargando') return null;
+  if (estado.tipo === 'cargando') return <Cargando />;
   if (estado.tipo === 'error') return <p className="p-8 text-center text-destructive">No se pudo validar tu ingreso: {estado.mensaje}</p>;
   if (estado.tipo === 'sin-permiso') {
     return (

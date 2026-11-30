@@ -1,3 +1,4 @@
+import Cargando from '@botonera/marca/Cargando';
 import { useEffect, useState } from 'react';
 import { api } from './sesion';
 
@@ -17,7 +18,7 @@ export default function Accesos() {
   useEffect(() => {
     api<Accesos>('/sistema/accesos').then(setD, (e) => setError((e as Error).message));
   }, []);
-  if (!d) return error ? <p role="alert" className="text-destructive">{error}</p> : <p className="text-muted-foreground">Cargando…</p>;
+  if (!d) return error ? <p role="alert" className="text-destructive">{error}</p> : <Cargando />;
 
   return (
     <div className="flex flex-col gap-6">

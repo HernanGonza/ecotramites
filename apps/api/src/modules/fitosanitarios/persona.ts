@@ -7,11 +7,8 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import type { MisTitularesResponse } from '@botonera/shared';
 import { pool } from '../../db.js';
 import { emailCanonico, emailValido, normalizarEmail, verificarCodigo } from '../../core/verificacion.js';
-import {
-  ErrorSolicitud, MODULO, PROPOSITO_PERSONA, abrirSesionPersona, bloquear, cerrarSesion, configModulo, enTransaccion, personaPorSesion,
-  segundosDeSesion, solicitudDeLaPersona, tipoPublico, type PersonaSesion,
-} from './solicitudes.js';
-import { ErrorPago, iniciarPago } from '../../core/pagos-online.js';
+import { ErrorSolicitud, MODULO, PROPOSITO_PERSONA, abrirSesionPersona, bloquear, cerrarSesion, configModulo, enTransaccion, personaPorSesion, segundosDeSesion, solicitudDeLaPersona, tipoPublico, type PersonaSesion, SQL_HOY, type FilaSolicitud } from './solicitudes.js';
+import { ErrorPago, iniciarPago, revisarPagosPendientes } from '../../core/pagos-online.js';
 import { clienteDe, ipDe, leerCookie, ponerCookie } from './publico.js';
 import { titularesDeMail, titularesPorIds, solicitudesDeTitular, vinculosDe } from './titulares.js';
 import { crearRenovaciones } from './renovaciones.js';
@@ -58,6 +55,7 @@ personaRouter.post('/salir', async (req, res, next) => {
   try {
     const cookie = leerCookie(req);
     if (cookie && /^[A-Za-z0-9_-]{43}$/.test(cookie)) await cerrarSesion(cookie);
+    ponerCookie(res, '', 0); // también se borra del navegador
     res.json({ ok: true });
   } catch (e) {
     next(e);
@@ -134,20 +132,26 @@ personaRouter.post('/pagar', conPersona, async (req, res, next) => {
     const p = personaDe(res);
     const numeros = [...new Set((Array.isArray(req.body?.numeros) ? req.body.numeros : []).map(String))] as string[];
     if (!numeros.length || numeros.length > 50) throw new ErrorSolicitud(400, 'Elegí entre 1 y 50 solicitudes para pagar.');
+    // Solo se resuelven dentro de las solicitudes de este mail.
+    const propias: FilaSolicitud[] = [];
+    for (const n of numeros) {
+      const s = await solicitudDeLaPersona(p.emailCanonico, n);
+      if (!s) throw new ErrorSolicitud(404, `La solicitud ${n} no existe.`);
+      propias.push(s);
+    }
+    await revisarPagosPendientes(MODULO, propias.map((s) => s.id)).catch((e) => {
+      throw e instanceof ErrorPago ? new ErrorSolicitud(e.status, e.message, e.codigo) : e;
+    });
     const iniciado = await enTransaccion(async (client) => {
-      // Solo se resuelven dentro de las solicitudes de este mail; se bloquean por id para no cruzar bloqueos con otro pago.
-      const propias = [];
-      for (const n of numeros) {
-        const s = await solicitudDeLaPersona(p.emailCanonico, n);
-        if (!s) throw new ErrorSolicitud(404, `La solicitud ${n} no existe.`);
-        propias.push(s);
-      }
+      // Se bloquean por id para no cruzar bloqueos con otro pago.
       propias.sort((a, b) => (a.id < b.id ? -1 : 1));
       const config = await configModulo();
       const lineas: { id: string; numero: string; tipo: string; importeCentavos: number }[] = [];
       for (const s of propias) {
         const fila = await bloquear(client, s.id);
         if (fila.estado !== 'aprobada') throw new ErrorSolicitud(409, `La solicitud ${fila.numero} no está aprobada, así que todavía no se puede pagar.`);
+        const { rows: plazo } = await client.query<{ vencida: boolean }>(`select $1::date < ${SQL_HOY} as vencida`, [fila.aprobacion_vence]);
+        if (plazo[0].vencida) throw new ErrorSolicitud(409, `La aprobación de la solicitud ${fila.numero} venció: ya no se puede pagar.`);
         const importe = (await tipoPublico(config, fila.tipo)).importeCentavos;
         if (!importe || importe <= 0) throw new ErrorSolicitud(409, `La solicitud ${fila.numero} no tiene una tarifa cargada: escribinos.`);
         lineas.push({ id: fila.id, numero: fila.numero, tipo: fila.tipo, importeCentavos: importe });
@@ -164,9 +168,10 @@ personaRouter.post('/pagar', conPersona, async (req, res, next) => {
           ip: ipDe(req),
           datos: { solicitudes: lineas.map((l) => l.id) },
           tarifas: lineas,
+          reintentar: req.body?.reintentar === true,
         });
       } catch (e) {
-        if (e instanceof ErrorPago) throw new ErrorSolicitud(e.status, e.message);
+        if (e instanceof ErrorPago) throw new ErrorSolicitud(e.status, e.message, e.codigo);
         throw e;
       }
     });

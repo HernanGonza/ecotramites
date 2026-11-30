@@ -30,8 +30,9 @@ import {
   solicitudPorId,
   solicitudPublica,
   type FilaSolicitud,
+  requisitosFaltantes,
 } from './solicitudes.js';
-import { aprobarTitularYVinculo, buscarTitulares, certificadoPorId, fichaTitular } from './titulares.js';
+import { aprobarTitularYVinculo, buscarTitulares, certificadoPorId, fichaTitular, titularExistente } from './titulares.js';
 import { pdfDeCertificado } from './certificados.js';
 
 export const panelRouter = Router();
@@ -172,6 +173,7 @@ panelRouter.get('/solicitudes/:id', lectura, async (req, res, next) => {
       historial: hist,
       id: s.id,
       titularId: s.titular_id,
+      titularExistente: s.titular_id ? null : await titularExistente(s.datos.identificador),
       revisorNombre: s.revisor_nombre,
       tomada: s.tomada_en ? { nombre: s.revisor_nombre, email: s.revisor_email, fecha: s.tomada_en.toISOString() } : null,
       resuelta:
@@ -216,6 +218,9 @@ panelRouter.post('/solicitudes/:id/aprobar', edicion, async (req, res, next) => 
     const s = await enTransaccion(async (client) => {
       const s = await bloquear(client, String(req.params.id));
       exigirAccion(s, 'aprobar');
+      // Una solicitud incompleta no se aprueba, aunque haya llegado hasta acá: se controla con los datos y documentos actuales.
+      const faltan = await requisitosFaltantes(s);
+      if (faltan.claves.length) throw new ErrorSolicitud(409, `No se puede aprobar: la solicitud está incompleta. ${faltan.texto}`);
       // La aprobación es la prueba de identidad: crea (o reconoce) al titular y vincula el mail.
       const { titularId } = await aprobarTitularYVinculo(client, s, { id: yo.id, nombre: yo.nombre });
       await cambiarEstado(

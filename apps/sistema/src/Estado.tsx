@@ -1,3 +1,4 @@
+import Cargando from '@botonera/marca/Cargando';
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { api } from './sesion';
@@ -37,7 +38,7 @@ export default function Estado() {
     return () => clearInterval(t);
   }, [cargar]);
 
-  if (!e) return error ? <p role="alert" className="text-destructive">{error}</p> : <p className="text-muted-foreground">Cargando…</p>;
+  if (!e) return error ? <p role="alert" className="text-destructive">{error}</p> : <Cargando />;
   const caja = 'rounded-2xl border border-border bg-white p-5';
   return (
     <div className="flex flex-col gap-6">

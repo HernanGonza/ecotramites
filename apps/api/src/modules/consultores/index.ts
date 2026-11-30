@@ -6,7 +6,7 @@ import { panelRouter } from './panel.js';
 import { publicoRouter, seguridadPublica } from './publico.js';
 import { personaRouter } from './persona.js';
 import { emitirCertificado, verificarPorCodigo } from './certificados.js';
-import { MODULO, ErrorSolicitud, bloquear, cambiarEstado, enTransaccion } from './solicitudes.js';
+import { MODULO, ErrorSolicitud, bloquear, cambiarEstado, enTransaccion, configModulo } from './solicitudes.js';
 import { registrarPendientes } from '../../routes/paneles.js';
 import { esPedidoLocal } from '../../core/pago-simulado.js';
 
@@ -76,9 +76,19 @@ consultoresRouter.use('/persona', seguridadPublica, personaRouter);
 consultoresRouter.use(publicoRouter);
 
 // Errores esperables con su mensaje; el resto, 500 sin detalles hacia afuera.
-consultoresRouter.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
+consultoresRouter.use(async (error: unknown, _req: Request, res: Response, next: NextFunction) => {
+  // Última barrera: Postgres (migración 0022) rechazó el cambio porque la solicitud está incompleta. Se traduce a las etiquetas del formulario.
+  const pg = error as { code?: string; message?: string };
+  if (pg.code === '23514' && pg.message?.includes('está incompleta')) {
+    const claves = (/\(([^)]*)\)/.exec(pg.message)?.[1] ?? '').split(',').map((c) => c.trim());
+    const cfg = await configModulo().catch(() => null);
+    const reqs = [...(cfg?.solicitud.requisitosComunes ?? []), ...(cfg?.solicitud.tipos ?? []).flatMap((t) => t.requisitos)];
+    const lista = claves.map((c) => reqs.find((r) => r.clave === c)?.etiqueta ?? c).join(', ');
+    res.status(409).json({ error: `La solicitud está incompleta o tiene datos inválidos: ${lista}. Tienen que estar todos los campos y documentos requeridos.` });
+    return;
+  }
   if (error instanceof ErrorSolicitud) {
-    res.status(error.status).json({ error: error.message });
+    res.status(error.status).json({ error: error.message, ...(error.codigo ? { codigo: error.codigo } : {}) });
     return;
   }
   if ((error as { type?: string }).type === 'entity.too.large') {

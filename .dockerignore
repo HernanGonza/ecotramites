@@ -9,3 +9,6 @@ docs
 ecodatos
 apps/relevamiento/data
 *.md
+.codex
+.agents
+Formularios-banco

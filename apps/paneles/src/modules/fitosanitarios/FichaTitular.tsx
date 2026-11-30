@@ -1,9 +1,9 @@
+import Cargando from '@botonera/marca/Cargando';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Download } from 'lucide-react';
 import type { ObjetoVista, TitularFicha } from '@botonera/shared';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { avisoError, avisoExito, pedirTexto } from '@/lib/alertas';
 import { cn } from '@/lib/utils';
 import { VolverAtras } from '@/lib/volver';
@@ -60,7 +60,7 @@ export default function FichaTitular() {
       {children}
     </div>
   );
-  if (!t) return <Volver>{error ? <p className="rounded-xl bg-destructive/8 px-4 py-3 text-destructive">{error}</p> : <Skeleton className="h-96" />}</Volver>;
+  if (!t) return <Volver>{error ? <p className="rounded-xl bg-destructive/8 px-4 py-3 text-destructive">{error}</p> : <Cargando />}</Volver>;
 
   return (
     <Volver>

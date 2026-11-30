@@ -39,6 +39,8 @@ export interface OrdenAdmin {
   proveedor: string | null;
   referenciaExterna: string | null;
   comprobante: string | null;
+  /** Motivo por el que una persona tiene que revisar este cobro (devolución, monto distinto, trámite sin completar). */
+  revision: string | null;
 }
 
 /** GET /api/admin/ordenes */

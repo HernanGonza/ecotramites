@@ -1,3 +1,4 @@
+import Cargando from '@botonera/marca/Cargando';
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
@@ -13,7 +14,7 @@ const Tramites = lazy(() => import('@/panel/paginas/Tramites'));
 const Auditoria = lazy(() => import('@/panel/paginas/Auditoria'));
 const Pendiente = lazy(() => import('@/panel/paginas/Pendiente'));
 
-const cargando = <div className="p-8 text-sm text-muted-foreground">Cargando…</div>;
+const cargando = <Cargando />;
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

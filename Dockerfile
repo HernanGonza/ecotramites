@@ -16,6 +16,7 @@ COPY apps/relevamiento/package.json apps/relevamiento/
 COPY packages/shared/package.json packages/shared/
 COPY packages/marca/package.json packages/marca/
 COPY packages/sesion/package.json packages/sesion/
+COPY packages/sso-kit/package.json packages/sso-kit/
 RUN npm ci
 
 # ---------- API ----------
@@ -23,6 +24,8 @@ FROM node:24-alpine AS api
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
+# Herramienta de desarrollo para el banco: no va en la imagen que tiene las credenciales.
+RUN rm -rf node_modules/clickdepago-mcp-server node_modules/.bin/clickdepago*
 COPY package.json ./
 COPY apps/api ./apps/api
 COPY packages ./packages

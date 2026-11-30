@@ -45,6 +45,8 @@ function cargar() {
 cargar();
 
 export function guardarMail(m: Mail) {
+  // Otros procesos (la conciliación, las tareas diarias del cron) escriben en el mismo archivo: se relee para no repetir ids.
+  cargar();
   const g: MailGuardado = { id: siguiente++, fecha: new Date().toISOString(), para: m.para, asunto: m.asunto, texto: m.texto, html: m.html };
   mails.push(g);
   if (mails.length > MAX) mails = mails.slice(-MAX);
@@ -58,9 +60,14 @@ export function guardarMail(m: Mail) {
   }
 }
 
-/** Si MAIL_PANEL_CLAVE está definida, la pantalla la pide (cabecera X-Mail-Clave). Sin clave, el buzón es abierto. */
+/** Si MAIL_PANEL_CLAVE está definida, la pantalla la pide (cabecera X-Mail-Clave). Sin clave, solo abre en desarrollo. */
 function conClave(req: Request, res: Response, next: NextFunction) {
   const clave = (process.env.MAIL_PANEL_CLAVE ?? '').trim();
+  // En un servidor la bandeja muestra códigos y enlaces de todos: sin clave no se abre.
+  if (!clave && process.env.NODE_ENV === 'staging') {
+    res.status(403).json({ error: 'Para ver la bandeja hay que definir MAIL_PANEL_CLAVE en el servidor.' });
+    return;
+  }
   if (clave && req.get('x-mail-clave') !== clave) {
     res.status(401).json({ error: 'Clave incorrecta.' });
     return;
@@ -76,6 +83,7 @@ buzonRouter.use((_req, res, next) => {
 
 /** Mails más nuevos primero. `?desde=<id>` devuelve solo los posteriores (la pantalla consulta cada pocos segundos). */
 buzonRouter.get('/', conClave, (req, res) => {
+  cargar(); // incluye lo que escribieron otros procesos en el archivo compartido
   const desde = Number(req.query.desde ?? 0) || 0;
   res.json({ requiereClave: Boolean((process.env.MAIL_PANEL_CLAVE ?? '').trim()), mails: mails.filter((m) => m.id > desde).reverse() });
 });

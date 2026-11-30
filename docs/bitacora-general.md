@@ -38,3 +38,18 @@ Resumen de lo trabajado con Claude Code. Cada módulo tiene además su bitácora
 
 ## Estado del repo
 Nada está commiteado (rama `develop`). Datos de prueba en la base local: solicitudes CONS-/RES- de simulación.
+
+## Cierre del 2026-11-16 (sistema central)
+Hecho: pago de varias solicitudes en una orden (sin descuentos), conciliación diaria, guardas y alertas, sesión única de empleados (`packages/sesion`), Recaudaciones en solo lectura, `.mcp.json` fuera de git, botón Pagar probado en el sandbox. Migraciones 0001–0018 aplicadas en Ecodatos.
+Para el siguiente día: (1) TRUST_PROXY: poner `2` en el server y pedir al gateway 10.0.0.20 que agregue `X-Forwarded-For` (HAProxy `option forwardfor`), luego `3` y re-medir (ver `docs/despliegue-docker.md`); (2) re-probar los endpoints del banco (siguen en 403); (3) cron, URLs de aviso y Docker quedan para el despliegue final (falta dominio). Foco: solo el sistema central; consultores y reservas, aparte.
+
+## 2026-11-17 · Solicitud completa: cuatro barreras (fitosanitarios)
+1. Formulario: el botón "Enviar" se calcula también con lo escrito en pantalla (requisitosPendientes) y la función se niega si falta algo.
+2. API del solicitante: `/solicitud/enviar` → 400 con la lista; se vuelve a controlar con la fila bloqueada (`requisitosFaltantes`).
+3. Panel del técnico: `aprobar` → 409 si está incompleta; el botón Aprobar se deshabilita y explica qué falta.
+4. Postgres (migración 0019): triggers `fito_solicitudes_completa_alta/estado` exigen todo al pasar a enviada o aprobada. Probado con 12 intentos directos en SQL y con el trigger apagado a propósito (la API del panel igual rechazó).
+
+## Cierre del 2026-11-17
+Hecho hoy: bandeja de mails relee el archivo compartido; cuatro barreras de solicitud completa en fitosanitarios (front, API enviar, API/panel aprobar, Postgres 0019) con mensajes por campo en pantalla; circuito completo probado en el navegador (formulario, técnico, pago sandbox, conciliación, mail final); la página de retorno confirma con el banco (tope 5 s por orden, 30/min).
+Pendiente tuyo: correr la migración 0019 en el servidor y anotarla en pagos._migraciones; commit (archivos nuevos: packages/sesion/, core/pagos-online.ts, conciliacion.ts, conciliar-pagos.ts, routes/pagos.ts, migraciones 0018 y 0019, .mcp.json.example); TRUST_PROXY=2 y pedir X-Forwarded-For al gateway; cron de pagos:conciliar y URLs de aviso en el panel del banco (necesitan dominio final); probar Forestal y producción con el banco; asignar el área Recaudaciones.
+Cómo volver a levantar lo local: npm run db:local; API con PAYMENT_PROVIDER=macroclick contra botonera_local (scratchpad api.sh, se pierde al reiniciar); front npm run dev:web; paneles con VITE_AUTH_LOCAL=true npm run dev:paneles. Los datos de prueba de la base local (solicitud FITO-2026-000003) se pueden borrar.

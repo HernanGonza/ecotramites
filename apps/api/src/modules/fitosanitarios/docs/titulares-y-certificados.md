@@ -393,7 +393,7 @@ Todo lo de abajo **se probó de punta a punta** contra la base local (alta de un
 **Cómo se accede (cambia respecto de `mails-y-seguridad.md`)**
 - Hay dos tipos de sesión, con **la misma cookie** (`HttpOnly`, `SameSite=Strict`, igual vencimiento): la de **solicitud** (viene de un enlace del mail) y la de **persona** (mail + código, para "Mis certificados"; el código se pide con `POST /codigo` y `para: 'persona'`). Abrir una reemplaza a la otra, y una sesión de persona nueva cierra las anteriores de esa casilla.
 - Una sesión de persona abre solicitudes mandando el número en la cabecera `X-Solicitud`; la API solo la acepta si la solicitud es **de esa misma casilla**. Sin la cabecera, una sesión de persona no abre ninguna solicitud.
-- Cualquiera de las dos sesiones prueba que la persona controla la casilla, así que ambas dan acceso a "Mis certificados" (solo los titulares a los que el mail está **vinculado**). La búsqueda por DNI/CUIT no es pública.
+- La sesión de **solicitud** abre solo esa solicitud (un mail reenviado no da acceso a lo demás): para "Mis certificados" o para otra solicitud hace falta la sesión de **persona**, es decir, un código enviado a la casilla. Desde ahí se ven solo los titulares a los que el mail está **vinculado**. La búsqueda por DNI/CUIT no es pública.
 - Una renovación solo la **envía** quien sigue siendo representante (si lo dieron de baja después de armarla, se rechaza).
 - Dar de baja al **último** representante de un titular lo resuelve un técnico; la baja de otro la pide un representante y la resuelve un técnico (sin mail de aviso todavía). Al dar de baja se cierran las sesiones de persona de esa casilla.
 

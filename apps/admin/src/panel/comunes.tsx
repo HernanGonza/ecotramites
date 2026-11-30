@@ -1,3 +1,4 @@
+import Cargando from '@botonera/marca/Cargando';
 import type { ReactNode } from 'react';
 import type { EstadoOrden, OrdenAdmin } from '@botonera/shared';
 import {
@@ -19,7 +20,7 @@ export function EstadoCarga({ cargando, error }: { cargando: boolean; error: str
       </DashboardCard>
     );
   }
-  if (cargando) return <div className="p-2 text-sm text-muted-foreground">Cargando…</div>;
+  if (cargando) return <Cargando />;
   return null;
 }
 
@@ -56,6 +57,7 @@ export function TablaOrdenes({ filas }: { filas: OrdenAdmin[] }) {
             <div className="col-span-3 min-w-0">
               <div className="truncate">{o.moduloNombre}</div>
               {o.comprobante ? <div className="truncate text-xs text-muted-foreground">Comp. {o.comprobante}</div> : null}
+              {o.revision ? <div className="text-xs font-medium text-destructive">A revisar: {o.revision}</div> : null}
             </div>
             <div className="col-span-2 tabular-nums">{o.identificador ?? '—'}</div>
             <div className="col-span-2 text-muted-foreground">{formatoFechaHora(o.pagadaEn ?? o.creadaEn)}</div>
@@ -73,6 +75,7 @@ export function TablaOrdenes({ filas }: { filas: OrdenAdmin[] }) {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="truncate font-medium">{o.moduloNombre}</div>
+                {o.revision ? <div className="text-xs font-medium text-destructive">A revisar: {o.revision}</div> : null}
                 <div className="text-xs text-muted-foreground">#{o.id} · {formatoFechaHora(o.pagadaEn ?? o.creadaEn)}</div>
               </div>
               <EtiquetaEstado estado={o.estado} />

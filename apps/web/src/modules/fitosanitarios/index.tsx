@@ -1,5 +1,6 @@
 // Inicio del trámite: elegir el tipo de certificado, verificar el mail y crear la solicitud.
 // Desde ahí la persona sigue con su enlace privado (Solicitud.tsx).
+import Cargando from '@botonera/marca/Cargando';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -245,7 +246,7 @@ export default function Fitosanitarios() {
             <h2 className="mb-1 text-xl font-medium text-verde-800">¿Qué querés habilitar?</h2>
             <p className="mb-5 text-muted-foreground">Cada tipo pide sus propios datos y documentos. Tené a mano los archivos en PDF, JPG o PNG.</p>
             {errorTipos && <Aviso>{errorTipos}</Aviso>}
-            {!tipos && !errorTipos && <p className="text-muted-foreground">Cargando…</p>}
+            {!tipos && !errorTipos && <Cargando />}
             <div className="grid gap-4 sm:grid-cols-2">
               {tipos?.map((t) => (
                 <TarjetaTipo

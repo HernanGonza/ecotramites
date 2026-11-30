@@ -23,7 +23,7 @@ export default function Layout() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
           <NavLink to="/" className="flex items-center gap-3">
             <img src={logo} alt="Ecología Misiones" className="h-10 w-auto" />
-            <span className="hidden rounded-full bg-verde-600 px-3 py-1 text-xs font-medium text-white sm:inline">Paneles de área</span>
+            <span className="hidden rounded-full bg-verde-600 px-3 py-1 text-xs font-medium text-white sm:inline">ECOtrámites</span>
           </NavLink>
           <nav className="order-last flex w-full gap-1 overflow-x-auto sm:order-none sm:w-auto">
             {modulos.map((m) => (
@@ -53,7 +53,7 @@ export default function Layout() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={async () => (await confirmar({ titulo: '¿Salir del panel?', texto: 'Para volver a entrar vas a necesitar tu usuario de Ecodatos.', boton: 'Salir', icono: 'question' })) && salir()}
+              onClick={async () => (await confirmar({ titulo: '¿Salir de ECOtrámites?', texto: 'Para volver deberá ingresar nuevamente.', boton: 'Salir', icono: 'question' })) && salir()}
               aria-label="Salir"
               title="Salir"
             >

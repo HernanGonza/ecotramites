@@ -37,7 +37,16 @@ export function cuentaDesdeEnv(nombre: string, env: NodeJS.ProcessEnv = process.
   const get = (k: string) => env[p + k]?.trim() ?? '';
   const faltan = ['GUID', 'FRASE', 'SECRET_KEY', 'URL_POST', 'WEBHOOK_TOKEN'].filter((k) => !get(k));
   if (faltan.length) throw new Error(`Pasarela "${nombre}": faltan en el .env ${faltan.map((k) => p + k).join(', ')}`);
-  const ambiente = get('AMBIENTE') === 'produccion' ? 'produccion' : 'sandbox';
+  // Un valor mal escrito no puede caer en sandbox: se cobraría con tarjetas de prueba y se emitiría igual.
+  const declarado = get('AMBIENTE');
+  if (declarado && declarado !== 'produccion' && declarado !== 'sandbox') throw new Error(`Pasarela "${nombre}": ${p}AMBIENTE tiene que ser "produccion" o "sandbox".`);
+  const produccion = env.NODE_ENV === 'production';
+  if (produccion) {
+    if (declarado !== 'produccion') throw new Error(`Pasarela "${nombre}": en producción ${p}AMBIENTE tiene que ser "produccion".`);
+    if (/sandbox/i.test(get('URL_POST')) || !get('URL_POST').startsWith('https://')) throw new Error(`Pasarela "${nombre}": ${p}URL_POST tiene que ser la dirección https de producción.`);
+    if (!get('SUCURSAL')) throw new Error(`Pasarela "${nombre}": falta ${p}SUCURSAL.`);
+  }
+  const ambiente = declarado === 'produccion' ? 'produccion' : 'sandbox';
   if (get('MODALIDAD') && get('MODALIDAD') !== 'formulario') {
     throw new Error(`Pasarela "${nombre}": ${p}MODALIDAD=${get('MODALIDAD')}; el banco solo habilitó "formulario".`);
   }
@@ -121,6 +130,8 @@ async function api<T>(cuenta: CuentaPago, path: string, init: RequestInit & { si
   const r = await fetch(base + path, { ...init, headers, signal: AbortSignal.timeout(15000) });
   if (r.status === 401 && reintento && !init.sinToken) { tokens.delete(cuenta.nombre); return api<T>(cuenta, path, init, false); }
   const texto = await r.text();
+  // Solo un 200 (o un 404: "no existe") es una respuesta. Un 400, 429 o 500 no significa que el pago no exista.
+  if (!r.ok && r.status !== 404) throw new Error(`Click de Pago respondió ${r.status} en ${path}`);
   if (!texto) throw new Error(`Click de Pago respondió vacío (${r.status}) en ${path}`);
   return JSON.parse(texto) as T;
 }
@@ -166,15 +177,27 @@ export async function consultarTransaccion(cuenta: CuentaPago, transaccionId: st
  * Confirmación de un pago. Ignora lo que diga el aviso: consulta al banco y exige que la transacción exista,
  * esté REALIZADA y que el monto sea EXACTAMENTE el de nuestra orden. Cualquier otra cosa → no se marca pagada.
  */
-export async function confirmarPago(cuenta: CuentaPago, esperado: { transaccionId: string; montoCentavos: number }):
-  Promise<{ pagado: boolean; estado: TransaccionBanco['estado'] | 'desconocido'; motivo?: string }> {
+export interface Confirmacion {
+  pagado: boolean;
+  estado: TransaccionBanco['estado'] | 'desconocido';
+  motivo?: string;
+  /** Estado numérico de Click de Pago, cuando la transacción existe. */
+  estadoId?: number;
+  /** El banco la tiene como realizada pero por otro importe: hay plata de por medio y tiene que verla una persona. */
+  montoDistinto?: boolean;
+  /** Respuesta del banco, para guardarla junto al pago. */
+  banco?: unknown;
+}
+
+export async function confirmarPago(cuenta: CuentaPago, esperado: { transaccionId: string; montoCentavos: number }): Promise<Confirmacion> {
   const t = await consultarTransaccion(cuenta, esperado.transaccionId);
   if (!t) return { pagado: false, estado: 'desconocido', motivo: 'El banco no conoce esa transacción' };
   if (t.transaccionId !== esperado.transaccionId) return { pagado: false, estado: t.estado, motivo: 'El banco devolvió otra transacción' };
-  if (t.estado !== 'pagado') return { pagado: false, estado: t.estado };
+  const datos = { estadoId: t.estadoId, banco: t.bruto };
+  if (t.estado !== 'pagado') return { ...datos, pagado: false, estado: t.estado };
   if (t.montoCentavos !== esperado.montoCentavos) {
-    return { pagado: false, estado: t.estado, motivo: `Monto distinto: el banco cobró ${t.montoCentavos} y la orden era ${esperado.montoCentavos}` };
+    return { ...datos, pagado: false, estado: t.estado, montoDistinto: true, motivo: `Monto distinto: el banco cobró ${t.montoCentavos} y la orden era ${esperado.montoCentavos}` };
   }
-  return { pagado: true, estado: 'pagado' };
+  return { ...datos, pagado: true, estado: 'pagado' };
 }
 

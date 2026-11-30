@@ -26,7 +26,8 @@ export const storageLocalDir = () => (process.env.STORAGE_LOCAL_DIR ?? '').trim(
 export function rutaLocal(bucket: string, ruta: string): string {
   const raiz = path.resolve(storageLocalDir());
   const destino = path.resolve(raiz, bucket, ruta);
-  if (!destino.startsWith(path.join(raiz, bucket) + path.sep)) throw new ErrorStorage('Ruta de archivo inválida.');
+  // El bucket viene de la dirección: no puede tener barras ni puntos.
+  if (!/^[a-z0-9_-]+$/i.test(bucket) || !destino.startsWith(path.join(raiz, bucket) + path.sep)) throw new ErrorStorage('Ruta de archivo inválida.');
   return destino;
 }
 

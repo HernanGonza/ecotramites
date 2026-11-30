@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env src/server.ts",
     "build": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
     "migrate": "tsx --env-file-if-exists=../../.env scripts/migrate.ts",
     "fitosanitarios:tareas": "tsx --env-file-if-exists=../../.env src/modules/fitosanitarios/tareas.ts",
     "consultores:tareas": "tsx --env-file-if-exists=../../.env src/modules/consultores/tareas.ts",
@@ -15,9 +16,10 @@
   },
   "dependencies": {
     "@botonera/shared": "*",
+    "@ecologia/sso-kit-node": "*",
     "cors": "^2.8.6",
     "express": "^5.3.0",
-    "nodemailer": "^6.10.1",
+    "nodemailer": "~10.4.1",
     "pdfkit": "^0.20.2",
     "pg": "^8.13.0",
     "qrcode": "^1.5.4"
@@ -26,7 +28,6 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^22.0.0",
-    "@types/nodemailer": "^6.4.24",
     "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.11.0",
     "@types/qrcode": "^1.5.6",

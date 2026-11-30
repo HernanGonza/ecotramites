@@ -1,3 +1,4 @@
+import Cargando from '@botonera/marca/Cargando';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Download, FileText, Hand, ImageIcon, Loader2, MessageSquareWarning, X, ZoomIn, ZoomOut } from 'lucide-react';
@@ -5,7 +6,6 @@ import type { CertificadoVista, PersonaRevision, RequisitoSolicitud, SolicitudPa
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { avisoError, avisoExito, cargando, confirmar } from '@/lib/alertas';
 import { cn } from '@/lib/utils';
@@ -72,10 +72,7 @@ export default function Detalle() {
         <p className="rounded-xl bg-destructive/8 px-4 py-3 text-destructive">{error}</p>
       </Volver>
     ) : (
-      <div className="flex flex-col gap-4">
-        <Skeleton className="h-10 w-72" />
-        <Skeleton className="h-96" />
-      </div>
+      <Cargando />
     );
   }
 
@@ -95,6 +92,15 @@ export default function Detalle() {
             <p className="mt-1 text-sm">
               <Link to={`../titulares/${s.titularId}`} className="text-verde-700 hover:underline">Ver el titular y sus certificados →</Link>
             </p>
+          )}
+          {s.titularExistente && (
+            <div role="alert" className="mt-2 max-w-xl rounded-xl bg-destructive/8 px-4 py-3 text-sm">
+              <p className="font-medium text-destructive">El DNI o CUIT ya está registrado a nombre de {s.titularExistente.nombre}.</p>
+              <p>
+                Representantes actuales: {s.titularExistente.correos.join(', ') || 'ninguno'}. Al aprobar, {s.email} accede a todos sus certificados: verifique que corresponda.{' '}
+                <Link to={`../titulares/${s.titularExistente.id}`} className="text-verde-700 hover:underline">Ver el titular →</Link>
+              </p>
+            </div>
           )}
           <p className="mt-1 text-muted-foreground">
             {s.tipo.nombre} · enviada el {fecha(s.enviadaEn)} · {s.email}
@@ -118,7 +124,7 @@ export default function Detalle() {
               </Button>
             )}
             {s.acciones.includes('aprobar') && (
-              <Button onClick={() => setDialogo('aprobar')}>
+              <Button onClick={() => setDialogo('aprobar')} disabled={s.pendientes.length > 0} title={s.pendientes.length ? 'La solicitud está incompleta: no se puede aprobar.' : undefined}>
                 <Check /> Aprobar
               </Button>
             )}
@@ -127,6 +133,11 @@ export default function Detalle() {
       </div>
 
       {error && <p className="mb-4 rounded-xl bg-destructive/8 px-4 py-3 text-sm text-destructive">{error}</p>}
+      {s.acciones.includes('aprobar') && s.pendientes.length > 0 && (
+        <p className="mb-4 rounded-xl bg-destructive/8 px-4 py-3 text-sm text-destructive">
+          No se puede aprobar: la solicitud está incompleta. {s.pendientes.map((p) => s.tipo.requisitos.find((r) => r.clave === p)).map((r) => (r ? (r.tipo === 'documento' ? `Falta subir "${r.etiqueta}".` : `El campo "${r.etiqueta}" tiene que estar completo y ser válido.`) : '')).join(' ')} Podés observarla para que el solicitante la complete.
+        </p>
+      )}
       <Situacion s={s} abiertas={abiertas.length} />
       {s.certificado && <CertificadoEmitido cert={s.certificado} />}
 

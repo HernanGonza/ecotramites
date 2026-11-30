@@ -1,5 +1,6 @@
 // "Mis certificados": con el mail verificado la persona ve los titulares de los que es representante,
 // sus certificados y vencimientos, y renueva uno o varios. La búsqueda por DNI/CUIT no es pública.
+import Cargando from '@botonera/marca/Cargando';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, Download, History, Loader2, LogOut, MailCheck, RefreshCcw } from 'lucide-react';
@@ -312,7 +313,7 @@ export default function MisCertificados() {
       bajada="Los certificados de los titulares que representás, con sus vencimientos. Podés renovar uno o varios a la vez."
     >
       {cargando ? (
-        <Loader2 className="size-6 animate-spin text-verde-600" />
+        <Cargando />
       ) : !datos ? (
         <>
           {error && <div className="mb-4"><Aviso>{error}</Aviso></div>}
@@ -375,7 +376,7 @@ export default function MisCertificados() {
               <p className="text-sm">
                 <strong>{solicitudesAPagar.length}</strong> {solicitudesAPagar.length === 1 ? 'solicitud elegida' : 'solicitudes elegidas'} para pagar. Total: <strong className="text-verde-700">{pesos(totalAPagar)}</strong> (las tasas se suman en un solo pago).
               </p>
-              <BotonPagar iniciar={() => persona.pagar(solicitudesAPagar.map((s) => s.numero))} texto="Pagar lo elegido" />
+              <BotonPagar iniciar={(reintentar) => persona.pagar(solicitudesAPagar.map((s) => s.numero), reintentar)} texto="Pagar lo elegido" />
             </div>
           )}
           {elegidos.size > 0 && (

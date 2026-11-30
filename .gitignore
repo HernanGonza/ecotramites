@@ -19,3 +19,8 @@ apps/relevamiento/data/
 
 # Exportaciones de tablas de Ecodatos (solo para mirar la estructura)
 *_rows.json
+
+# Credenciales de herramientas locales y formularios del banco (datos bancarios y personales)
+.codex/
+.agents/
+Formularios-banco/

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { PendientesPanel, YoPanel } from '@botonera/shared';
-import { requiereSesionPanel } from '../core/auth-ecodatos.js';
+import { AREA_RECAUDACIONES, requiereSesionPanel } from '../core/auth-ecodatos.js';
 
 export const panelesRouter = Router();
 
@@ -13,9 +13,10 @@ export function registrarPendientes(slug: string, contar: () => Promise<number>)
   contadores.set(slug, contar);
 }
 
-/** Quién es y a qué paneles de área entra, según sus permisos en Ecodatos. */
+/** Quién es y a qué entra (paneles de área, Recaudaciones), según sus permisos en Ecodatos. */
 panelesRouter.get('/yo', requiereSesionPanel, (req, res) => {
-  const body: YoPanel = req.sesionPanel!;
+  const s = req.sesionPanel!;
+  const body: YoPanel = { ...s, recaudaciones: s.usuario.esAdmin || s.areas.includes(AREA_RECAUDACIONES) };
   res.json(body);
 });
 

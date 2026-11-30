@@ -63,6 +63,7 @@ const PAGADOS = `
 const ORDEN_SELECT = `
   select o.id, o.modulo_slug, m.nombre as modulo_nombre, o.identificador,
          o.importe_centavos::float8 as importe, o.estado, o.created_at,
+         case when (o.datos->>'requiere_revision')::boolean then coalesce(o.datos->>'motivo_revision', 'Revisar este cobro.') end as revision,
          pg.created_at as pagada_en, ult.proveedor, ult.referencia_externa, c.numero as comprobante
     from pagos.ordenes_pago o
     join pagos.modulos m on m.slug = o.modulo_slug
@@ -88,6 +89,7 @@ type FilaOrden = {
   proveedor: string | null;
   referencia_externa: string | null;
   comprobante: string | null;
+  revision: string | null;
 };
 
 function aOrden(f: FilaOrden): OrdenAdmin {
@@ -103,6 +105,7 @@ function aOrden(f: FilaOrden): OrdenAdmin {
     proveedor: f.proveedor,
     referenciaExterna: f.referencia_externa,
     comprobante: f.comprobante,
+    revision: f.revision,
   };
 }
 
