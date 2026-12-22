@@ -17,6 +17,8 @@ export interface RequisitoSolicitud {
   tipo: TipoRequisito;
   obligatorio: boolean;
   ayuda?: string;
+  /** Abre una sección en el formulario con este título; vale para este dato y los que le siguen (el formulario no la valida). */
+  seccion?: string;
   /** Solo para `opcion`. */
   opciones?: string[];
   /** Validación extra para `texto`. */

@@ -2,7 +2,7 @@
 // cargar o corregir requisitos, esperar la revisión, pagar (cuando se integre) o ver el motivo de rechazo.
 import { confirmar, opcionesDePregunta, swal } from '@/lib/alertas';
 import Cargando from '@botonera/marca/Cargando';
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { AlertTriangle, Check, CircleX, Clock, Eye, FileText, Hourglass, Loader2, Upload } from '@botonera/marca/iconos';
@@ -340,7 +340,12 @@ function Formulario({ solicitud, setSolicitud }: { solicitud: SolicitudPublica; 
 
       <h3 className="mb-3 font-medium text-primary">Datos</h3>
       <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-        {campos.map(campo)}
+        {campos.map((r) => (
+          <Fragment key={r.clave}>
+            {r.seccion && <h3 className="col-span-full mt-4 font-medium text-primary">{r.seccion}</h3>}
+            {campo(r)}
+          </Fragment>
+        ))}
       </div>
 
       {listas.map((l) => (

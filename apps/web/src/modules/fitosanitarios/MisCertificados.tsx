@@ -2,9 +2,9 @@
 // sus certificados y vencimientos, y renueva uno o varios. La búsqueda por DNI/CUIT no es pública.
 import { confirmar } from '@/lib/alertas';
 import Cargando from '@botonera/marca/Cargando';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, Download, History, Loader2, LogOut, MailCheck, Plus, RefreshCcw } from '@botonera/marca/iconos';
+import { AlertTriangle, ArrowRight, CircleX, Clock, Download, History, Loader2, LogOut, MailCheck, Plus, RefreshCcw, X } from '@botonera/marca/iconos';
 import type { MisTitularesResponse, ObjetoVista } from '@botonera/shared';
 import { etiquetasEstado } from '@botonera/shared';
 import { Badge } from '@/components/ui/badge';
@@ -207,6 +207,76 @@ function Solicitudes({ titulo, lista, nombres, aPagar, alternarPago }: {
   );
 }
 
+/** Rechazadas y vencidas: dos tarjetas con la cantidad; al tocarlas se abre la lista en una ventana. */
+function SolicitudesCerradas({ rechazadas, vencidas, nombres }: { rechazadas: SolicitudMia[]; vencidas: SolicitudMia[]; nombres: Map<string, string> }) {
+  const ventana = useRef<HTMLDialogElement>(null);
+  const [abierta, setAbierta] = useState<'rechazadas' | 'vencidas' | null>(null);
+  if (!rechazadas.length && !vencidas.length) return null;
+  const grupos = [
+    { clave: 'rechazadas' as const, titulo: 'Solicitudes rechazadas', lista: rechazadas, icono: <CircleX className="size-5" />, tono: 'bg-destructive/10 text-destructive', ayuda: 'Podés iniciar una solicitud nueva cuando quieras.' },
+    { clave: 'vencidas' as const, titulo: 'Solicitudes vencidas', lista: vencidas, icono: <Clock className="size-5" />, tono: 'bg-secondary text-muted-foreground', ayuda: 'Pasó el plazo para pagar: hay que iniciar una solicitud nueva.' },
+  ].filter((g) => g.lista.length);
+  const actual = grupos.find((g) => g.clave === abierta);
+  const abrir = (c: 'rechazadas' | 'vencidas') => {
+    setAbierta(c);
+    requestAnimationFrame(() => ventana.current?.showModal());
+  };
+  const cerrar = () => ventana.current?.close();
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {grupos.map((g) => (
+          <button
+            key={g.clave}
+            type="button"
+            onClick={() => abrir(g.clave)}
+            className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5 text-left transition-colors hover:border-primary/50 focus-visible:ring-3 focus-visible:ring-primary/35 focus-visible:outline-none"
+          >
+            <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-full', g.tono)}>{g.icono}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium text-foreground">{g.titulo}</span>
+              <span className="block text-sm text-muted-foreground">{g.lista.length === 1 ? '1 solicitud' : `${g.lista.length} solicitudes`}</span>
+            </span>
+            <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+        ))}
+      </div>
+      <dialog
+        ref={ventana}
+        onClose={() => setAbierta(null)}
+        onClick={(e) => e.target === ventana.current && cerrar()}
+        className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-border bg-card p-0 text-foreground backdrop:bg-black/40"
+      >
+        {actual && (
+          <div className="p-5 sm:p-6">
+            <div className="flex items-start justify-between gap-4">
+              <h2 className="text-lg font-medium">{actual.titulo}</h2>
+              <button type="button" onClick={cerrar} aria-label="Cerrar" className="rounded-lg p-1 text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/35 focus-visible:outline-none">
+                <X className="size-5" />
+              </button>
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">{actual.ayuda}</p>
+            <ul className="mt-4 flex flex-col gap-3 text-sm">
+              {actual.lista.map((s) => (
+                <li key={s.id} className="rounded-xl border border-border p-3">
+                  <Link to={`/pagar/fitosanitarios/solicitud?n=${s.numero}`} className="inline-flex items-center gap-1 text-primary hover:underline">
+                    {s.numero} · {nombres.get(s.tipo) ?? s.tipo} · {{ alta: 'Alta', renovacion: 'Renovación', modificacion: 'Modificación' }[s.tipoSolicitud]}
+                    <ArrowRight className="size-3.5" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <Button asChild variant="outline" className="rounded-lg"><Link to="/pagar/fitosanitarios">Iniciar una solicitud nueva</Link></Button>
+              <Button className="rounded-lg" onClick={cerrar}>Cerrar</Button>
+            </div>
+          </div>
+        )}
+      </dialog>
+    </>
+  );
+}
+
 function TarjetaTitular({ t, elegidos, alternar, recargar, modificar }: { t: Titular; elegidos: Set<string>; alternar: (id: string) => void; recargar: () => void; modificar: (certificadoId: string) => void }) {
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
@@ -298,8 +368,9 @@ export default function MisCertificados() {
   }, []);
   const solicitudes: SolicitudMia[] = [...(datos?.titulares ?? []).flatMap((t) => t.misSolicitudes), ...(datos?.solicitudesSinTitular ?? [])];
   const enPreparacion = solicitudes.filter((s) => s.estado === 'borrador');
+  const rechazadas = solicitudes.filter((s) => s.estado === 'rechazada');
+  const vencidas = solicitudes.filter((s) => s.estado === 'vencida');
   const enTramite = solicitudes.filter((s) => ['enviada', 'en_revision', 'observada', 'aprobada', 'pagada'].includes(s.estado));
-  const anteriores = solicitudes.filter((s) => ['emitida', 'rechazada', 'vencida'].includes(s.estado));
 
   const alternarPago = (numero: string) =>
     setAPagar((previo) => {
@@ -393,7 +464,7 @@ export default function MisCertificados() {
 
           <Solicitudes titulo="Solicitudes en trámite" lista={enTramite} nombres={nombres} aPagar={aPagar} alternarPago={alternarPago} />
           <Solicitudes titulo="Solicitudes en preparación" lista={enPreparacion} nombres={nombres} aPagar={aPagar} alternarPago={alternarPago} />
-          <Solicitudes titulo="Solicitudes anteriores" lista={anteriores} nombres={nombres} aPagar={aPagar} alternarPago={alternarPago} />
+          <SolicitudesCerradas rechazadas={rechazadas} vencidas={vencidas} nombres={nombres} />
 
           {error && <Aviso>{error}</Aviso>}
 
