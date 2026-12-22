@@ -31,7 +31,7 @@ Las URLs quedan `https://ecotramites.ecologia.misiones.gob.ar/pagos/publico/`, `
 5. **Banco**: con el dominio fijo, cargar en el panel de cada cuenta la URL de aviso
    `https://ecotramites.ecologia.misiones.gob.ar/pagos/api/pagos/webhook/<CUENTA>/<token>` y la de retorno
    (`/pagos/publico/pagar/retorno`). El token es `PAGOS_<CUENTA>_WEBHOOK_TOKEN` del `.env`.
-6. **Migraciones**: las aplica solas el servicio `migrate` (ver la última sección). `select count(*) from pagos._migraciones;` debe dar 26. Referencia de las
+6. **Migraciones**: las aplica solas el servicio `migrate` (ver la última sección). `select count(*) from pagos._migraciones;` debe dar 27. Referencia de las
    recientes: 0019 y 0022 (solicitud completa), 0020 (consultores y reservas apagados), 0021 (permisos de recaudación), 0023 (ECOportal),
    0025 (cancelar solicitud), 0024 (formularios definitivos de fitosanitarios: **antes** hay que limpiar las solicitudes de prueba con `db/limpieza/`).
 
@@ -74,7 +74,7 @@ Desde 2026-12 la base ya no es la de Ecodatos: `docker-compose.yml` trae el serv
 servicio `migrate`, que corre solo en cada `docker compose up`: prepara las tablas de plataforma (`db/base-propia.sql`), aplica las
 migraciones que falten y fija la contraseña del rol `botonera`. La API arranca recién cuando `migrate` termina bien.
 - En el `.env` de la VM: `POSTGRES_PASSWORD` y `BOTONERA_DB_PASSWORD` (distintas, largas). `DATABASE_URL` la arma el compose.
-- Primer arranque: `docker compose up -d --build` y mirar `docker compose logs migrate` (tienen que salir las 26 con ✔).
+- Primer arranque: `docker compose up -d --build` y mirar `docker compose logs migrate` (tienen que salir las 27 con ✔).
 - Backup: `docker compose exec db pg_dump -U postgres pagos > pagos-$(date +%F).sql`. Restaurar: `psql -U postgres pagos < archivo.sql`.
 - psql desde la VM: `docker compose exec db psql -U postgres pagos` (el puerto 5432 solo escucha en 127.0.0.1).
 - Pendiente (se configura en el despliegue): login y permisos de empleados y Storage por la API de Supabase de Ecodatos, y el POST del

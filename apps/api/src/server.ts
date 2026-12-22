@@ -9,7 +9,7 @@ import { exigirCuentasDePago } from './core/pagos-online.js';
 import { fitosanitariosRouter } from './modules/fitosanitarios/index.js';
 import { consultoresRouter } from './modules/consultores/index.js';
 import { reservasRouter } from './modules/reservas/index.js';
-import { descargarArchivo, storageLocalDir } from './core/storage.js';
+import { asegurarBuckets, descargarArchivo, storageLocalDir } from './core/storage.js';
 import { correoEnConsola, exigirCorreoReal } from './core/correo.js';
 import { buzonRouter } from './core/buzon-correo.js';
 import { exigirSecretoDeCodigos } from './core/verificacion.js';
@@ -34,6 +34,8 @@ if (process.env.NODE_ENV === 'production') {
 }
 exigirCuentasDePago();
 await exigirMigraciones();
+// Los buckets de documentos viven en el Storage de Ecodatos (por API): se crean si faltan.
+void asegurarBuckets(['fitosanitarios', 'consultores', 'reservas']);
 
 const app = express();
 // No delatar con qué está hecho el servidor.

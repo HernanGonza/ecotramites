@@ -15,6 +15,7 @@ import { Router, type Request, type Response } from 'express';
 import { crearRutasSSO, crearVerificador } from '@ecologia/sso-kit-node';
 import { pool } from '../db.js';
 import { AREA_RECAUDACIONES, permisosDeUsuario, type SesionPanel } from './permisos.js';
+import { usuarioPorEmail } from './ecodatos.js';
 
 const env = (k: string) => (process.env[k] ?? '').trim().replace(/\/+$/, '');
 export const portalUrl = () => env('PORTAL_URL');
@@ -32,10 +33,7 @@ export function rolDeIngreso(s: SesionPanel): 'admin' | 'editor' | 'lector' | nu
 }
 
 /** El usuario de Ecodatos de ese correo; ninguno o más de uno es "sin usuario". */
-async function usuarioDeEcodatos(email: string): Promise<{ id: string; email: string } | null> {
-  const { rows } = await pool.query<{ id: string; email: string }>('select id, email from public.botonera_usuario_por_email($1)', [email]);
-  return rows.length === 1 ? rows[0] : null;
-}
+const usuarioDeEcodatos = usuarioPorEmail;
 
 // --- Sesión (cookie propia) --------------------------------------------------------------------------
 

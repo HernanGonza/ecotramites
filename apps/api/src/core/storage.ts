@@ -94,3 +94,26 @@ export function tipoPorContenido(contenido: Buffer): string | null {
   if (contenido.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
   return null;
 }
+
+/**
+ * Crea en el Storage de Ecodatos los buckets privados que usan los módulos, si faltan. Antes los creaban las migraciones
+ * (insert en storage.buckets), pero la base ya no es la de Ecodatos. Se llama al arrancar; si Supabase no responde solo avisa.
+ */
+export async function asegurarBuckets(buckets: string[]): Promise<void> {
+  if (storageLocalDir() || !storageConfigurado()) return;
+  for (const id of buckets) {
+    try {
+      const res = await fetch(`${baseInterna()}/storage/v1/bucket`, {
+        method: 'POST',
+        headers: encabezados({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ id, name: id, public: false, file_size_limit: 10485760, allowed_mime_types: ['application/pdf', 'image/jpeg', 'image/png'] }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const texto = res.ok ? '' : await res.text().catch(() => '');
+      if (res.ok) console.log(`[storage] bucket "${id}" creado`);
+      else if (res.status !== 409 && !/already exists|Duplicate/i.test(texto)) console.warn(`[storage] no se pudo crear el bucket "${id}": ${res.status} ${texto.slice(0, 150)}`);
+    } catch (e) {
+      console.warn(`[storage] no se pudo verificar el bucket "${id}": ${(e as Error).message}`);
+    }
+  }
+}

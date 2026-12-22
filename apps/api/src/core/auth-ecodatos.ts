@@ -14,9 +14,10 @@
  */
 import type { NextFunction, Request, Response } from 'express';
 import { AREA_RECAUDACIONES, permisosDeUsuario, type SesionPanel } from './permisos.js';
+import { ErrorAuthEcodatos } from './ecodatos.js';
 import { loginEcodatos, origenPropio, sesionDePortal } from './portal.js';
 
-export { AREA_RECAUDACIONES, permisosDeUsuario, type SesionPanel };
+export { AREA_RECAUDACIONES, ErrorAuthEcodatos, permisosDeUsuario, type SesionPanel };
 
 const env = (k: string) => (process.env[k] ?? '').trim().replace(/\/+$/, '');
 
@@ -30,9 +31,6 @@ declare module 'express-serve-static-core' {
 const authLocal = () => process.env.AUTH_LOCAL === 'true' && !['production', 'staging'].includes(process.env.NODE_ENV ?? '') && /@(127\.0\.0\.1|localhost)[:/]/.test(process.env.DATABASE_URL ?? '');
 
 const USUARIO_LOCAL = '00000000-0000-0000-0000-000000000001';
-
-/** El login de Ecodatos no se puede validar (configuración o Supabase caído): 503, no 500. */
-export class ErrorAuthEcodatos extends Error {}
 
 // Supabase se consulta una vez por token cada minuto, no en cada pedido.
 const cache = new Map<string, { sesion: SesionPanel; vence: number }>();

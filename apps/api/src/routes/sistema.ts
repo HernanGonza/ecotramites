@@ -1,6 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { pool } from '../db.js';
 import { requiereSesionPanel } from '../core/auth-ecodatos.js';
+import { accesosEcodatos } from '../core/ecodatos.js';
 import { estadoMigraciones } from '../core/migraciones.js';
 import { correoConfigurado } from '../core/correo.js';
 import { storageLocalDir } from '../core/storage.js';
@@ -245,29 +246,13 @@ sistemaRouter.get('/auditoria', async (req, res, next) => {
 /** Solo lectura: los permisos se administran en Ecodatos. Sirve para revisar quién entra a cada panel. */
 sistemaRouter.get('/accesos', async (_req, res, next) => {
   try {
-    const [admins, areas, formularios, modulos] = await Promise.all([
-      pool.query(
-        `select r.key as rol, p.full_name as nombre, p.email
-           from public.usuarios_rol ur join public.roles r on r.id = ur.rol_id
-           left join public.profiles p on p.id = ur.user_id
-          where ur.activo and r.key in ('admin', 'superadmin') order by r.key, p.full_name nulls last`,
-      ),
-      pool.query(
-        `select a.key as area, a.nombre as area_nombre, p.full_name as nombre, p.email, ua.es_editor
-           from public.usuarios_areas ua join public.areas a on a.id = ua.area_id
-           left join public.profiles p on p.id = ua.user_id
-          where ua.activo and a.activo order by a.nombre, p.full_name nulls last`,
-      ),
-      pool.query(
-        `select f.slug as formulario, p.full_name as nombre, p.email, uf.es_editor
-           from public.usuarios_formularios uf join public.formularios f on f.id = uf.formulario_id
-           left join public.profiles p on p.id = uf.user_id
-          where f.activo order by f.slug, p.full_name nulls last`,
-      ),
+    const [acc, modulos] = await Promise.all([
+      accesosEcodatos(),
       pool.query(`select slug, nombre, activo, config->'panel' as panel from pagos.modulos where config ? 'panel' order by orden, nombre`),
     ]);
+    const { areas, formularios } = { areas: { rows: acc.areas }, formularios: { rows: acc.formularios } };
     res.json({
-      administradores: admins.rows,
+      administradores: acc.administradores,
       // Por cada panel de módulo: qué formularios/áreas de Ecodatos dan acceso y quiénes los tienen hoy.
       paneles: modulos.rows.map((m) => {
         const formsDelPanel: string[] = m.panel?.formularios ?? [];
