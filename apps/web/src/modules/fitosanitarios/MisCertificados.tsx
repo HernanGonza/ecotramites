@@ -2,9 +2,9 @@
 // sus certificados y vencimientos, y renueva uno o varios. La búsqueda por DNI/CUIT no es pública.
 import { confirmar } from '@/lib/alertas';
 import Cargando from '@botonera/marca/Cargando';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, CircleX, Clock, Download, History, Loader2, LogOut, MailCheck, Plus, RefreshCcw, X } from '@botonera/marca/iconos';
+import { AlertTriangle, ArrowRight, CircleX, Clock, Download, FileText, History, Hourglass, Loader2, LogOut, MailCheck, Plus, RefreshCcw, X } from '@botonera/marca/iconos';
 import type { MisTitularesResponse, ObjetoVista } from '@botonera/shared';
 import { etiquetasEstado } from '@botonera/shared';
 import { Badge } from '@/components/ui/badge';
@@ -175,71 +175,48 @@ function FilaObjeto({ o, elegido, alternar, modificar }: { o: ObjetoVista; elegi
 type SolicitudMia = MisTitularesResponse['solicitudesSinTitular'][number] & { importeCentavos?: number | null };
 
 /** Una sección de solicitudes. Las aprobadas con tasa se pueden tildar para pagarlas juntas. */
-function Solicitudes({ titulo, lista, nombres, aPagar, alternarPago }: {
-  titulo: string;
-  lista: SolicitudMia[];
+/** Cuatro grupos de solicitudes como tarjetas con la cantidad; al tocar una se abre la lista en una ventana. */
+function SolicitudesEnTarjetas({ grupos, nombres, aPagar, alternarPago }: {
+  grupos: { clave: string; titulo: string; lista: SolicitudMia[]; icono: ReactNode; tono: string; ayuda: string; nueva?: boolean }[];
   nombres: Map<string, string>;
   aPagar: Set<string>;
   alternarPago: (numero: string) => void;
 }) {
-  if (!lista.length) return null;
-  return (
-    <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-      <h2 className="text-lg font-medium text-foreground">{titulo}</h2>
-      <ul className="mt-3 flex flex-col gap-2 text-sm">
-        {lista.map((s) => (
-          <li key={s.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {s.estado === 'aprobada' && !!s.importeCentavos && (
-              <input type="checkbox" className="size-4 accent-primary" checked={aPagar.has(s.numero)} onChange={() => alternarPago(s.numero)} aria-label={`Pagar la solicitud ${s.numero}`} />
-            )}
-            <span className="inline-flex items-center gap-1 text-primary">
-              <Link to={`/pagar/fitosanitarios/solicitud?n=${s.numero}`} className="hover:underline">
-                {s.numero} · {nombres.get(s.tipo) ?? s.tipo} · {{ alta: 'Alta', renovacion: 'Renovación', modificacion: 'Modificación' }[s.tipoSolicitud]}
-              </Link>
-              <ArrowRight className="size-3.5" />
-            </span>
-            <span className="text-muted-foreground">{etiquetasEstado[s.estado as keyof typeof etiquetasEstado] ?? s.estado}</span>
-            {s.estado === 'aprobada' && !!s.importeCentavos && <span className="text-muted-foreground">· tasa {pesos(s.importeCentavos)}</span>}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** Rechazadas y vencidas: dos tarjetas con la cantidad; al tocarlas se abre la lista en una ventana. */
-function SolicitudesCerradas({ rechazadas, vencidas, nombres }: { rechazadas: SolicitudMia[]; vencidas: SolicitudMia[]; nombres: Map<string, string> }) {
   const ventana = useRef<HTMLDialogElement>(null);
-  const [abierta, setAbierta] = useState<'rechazadas' | 'vencidas' | null>(null);
-  if (!rechazadas.length && !vencidas.length) return null;
-  const grupos = [
-    { clave: 'rechazadas' as const, titulo: 'Solicitudes rechazadas', lista: rechazadas, icono: <CircleX className="size-5" />, tono: 'bg-destructive/10 text-destructive', ayuda: 'Podés iniciar una solicitud nueva cuando quieras.' },
-    { clave: 'vencidas' as const, titulo: 'Solicitudes vencidas', lista: vencidas, icono: <Clock className="size-5" />, tono: 'bg-secondary text-muted-foreground', ayuda: 'Pasó el plazo para pagar: hay que iniciar una solicitud nueva.' },
-  ].filter((g) => g.lista.length);
-  const actual = grupos.find((g) => g.clave === abierta);
-  const abrir = (c: 'rechazadas' | 'vencidas') => {
+  const [abierta, setAbierta] = useState<string | null>(null);
+  const visibles = grupos.filter((g) => g.lista.length);
+  if (!visibles.length) return null;
+  const actual = visibles.find((g) => g.clave === abierta);
+  const abrir = (c: string) => {
     setAbierta(c);
     requestAnimationFrame(() => ventana.current?.showModal());
   };
   const cerrar = () => ventana.current?.close();
+  const paraPagar = (lista: SolicitudMia[]) => lista.filter((s) => s.estado === 'aprobada' && !!s.importeCentavos).length;
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
-        {grupos.map((g) => (
-          <button
-            key={g.clave}
-            type="button"
-            onClick={() => abrir(g.clave)}
-            className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5 text-left transition-colors hover:border-primary/50 focus-visible:ring-3 focus-visible:ring-primary/35 focus-visible:outline-none"
-          >
-            <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-full', g.tono)}>{g.icono}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-medium text-foreground">{g.titulo}</span>
-              <span className="block text-sm text-muted-foreground">{g.lista.length === 1 ? '1 solicitud' : `${g.lista.length} solicitudes`}</span>
-            </span>
-            <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-          </button>
-        ))}
+        {visibles.map((g) => {
+          const listas = paraPagar(g.lista);
+          return (
+            <button
+              key={g.clave}
+              type="button"
+              onClick={() => abrir(g.clave)}
+              className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5 text-left transition-colors hover:border-primary/50 focus-visible:ring-3 focus-visible:ring-primary/35 focus-visible:outline-none"
+            >
+              <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-full', g.tono)}>{g.icono}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium text-foreground">{g.titulo}</span>
+                <span className="block text-sm text-muted-foreground">
+                  {g.lista.length === 1 ? '1 solicitud' : `${g.lista.length} solicitudes`}
+                  {listas > 0 && ` · ${listas === 1 ? '1 lista para pagar' : `${listas} listas para pagar`}`}
+                </span>
+              </span>
+              <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+            </button>
+          );
+        })}
       </div>
       <dialog
         ref={ventana}
@@ -258,17 +235,24 @@ function SolicitudesCerradas({ rechazadas, vencidas, nombres }: { rechazadas: So
             <p className="mt-1 text-sm text-muted-foreground">{actual.ayuda}</p>
             <ul className="mt-4 flex flex-col gap-3 text-sm">
               {actual.lista.map((s) => (
-                <li key={s.id} className="rounded-xl border border-border p-3">
-                  <Link to={`/pagar/fitosanitarios/solicitud?n=${s.numero}`} className="inline-flex items-center gap-1 text-primary hover:underline">
-                    {s.numero} · {nombres.get(s.tipo) ?? s.tipo} · {{ alta: 'Alta', renovacion: 'Renovación', modificacion: 'Modificación' }[s.tipoSolicitud]}
+                <li key={s.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border p-3">
+                  {s.estado === 'aprobada' && !!s.importeCentavos && (
+                    <input type="checkbox" className="size-4 accent-primary" checked={aPagar.has(s.numero)} onChange={() => alternarPago(s.numero)} aria-label={`Pagar la solicitud ${s.numero}`} />
+                  )}
+                  <span className="inline-flex items-center gap-1 text-primary">
+                    <Link to={`/pagar/fitosanitarios/solicitud?n=${s.numero}`} className="hover:underline">
+                      {s.numero} · {nombres.get(s.tipo) ?? s.tipo} · {{ alta: 'Alta', renovacion: 'Renovación', modificacion: 'Modificación' }[s.tipoSolicitud]}
+                    </Link>
                     <ArrowRight className="size-3.5" />
-                  </Link>
+                  </span>
+                  <span className="text-muted-foreground">{etiquetasEstado[s.estado as keyof typeof etiquetasEstado] ?? s.estado}</span>
+                  {s.estado === 'aprobada' && !!s.importeCentavos && <span className="text-muted-foreground">· tasa {pesos(s.importeCentavos)}</span>}
                 </li>
               ))}
             </ul>
             <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <Button asChild variant="outline" className="rounded-lg"><Link to="/pagar/fitosanitarios">Iniciar una solicitud nueva</Link></Button>
-              <Button className="rounded-lg" onClick={cerrar}>Cerrar</Button>
+              {actual.nueva && <Button asChild variant="outline" className="rounded-lg"><Link to="/pagar/fitosanitarios">Iniciar una solicitud nueva</Link></Button>}
+              <Button className="rounded-lg" onClick={cerrar}>{paraPagar(actual.lista) ? 'Listo' : 'Cerrar'}</Button>
             </div>
           </div>
         )}
@@ -462,9 +446,17 @@ export default function MisCertificados() {
             <TarjetaTitular key={t.id} t={t} elegidos={elegidos} alternar={alternar} modificar={modificar} recargar={() => void cargar()} />
           ))}
 
-          <Solicitudes titulo="Solicitudes en trámite" lista={enTramite} nombres={nombres} aPagar={aPagar} alternarPago={alternarPago} />
-          <Solicitudes titulo="Solicitudes en preparación" lista={enPreparacion} nombres={nombres} aPagar={aPagar} alternarPago={alternarPago} />
-          <SolicitudesCerradas rechazadas={rechazadas} vencidas={vencidas} nombres={nombres} />
+          <SolicitudesEnTarjetas
+            nombres={nombres}
+            aPagar={aPagar}
+            alternarPago={alternarPago}
+            grupos={[
+              { clave: 'tramite', titulo: 'Solicitudes en trámite', lista: enTramite, icono: <Hourglass className="size-5" />, tono: 'bg-primary/10 text-primary', ayuda: 'Las que enviaste y están en revisión, aprobadas para pagar o ya pagadas. Tildá las aprobadas que quieras pagar juntas.' },
+              { clave: 'preparacion', titulo: 'Solicitudes en preparación', lista: enPreparacion, icono: <FileText className="size-5" />, tono: 'bg-secondary text-muted-foreground', ayuda: 'Borradores: seguí completándolos y envialos cuando estén listos.' },
+              { clave: 'rechazadas', titulo: 'Solicitudes rechazadas', lista: rechazadas, icono: <CircleX className="size-5" />, tono: 'bg-destructive/10 text-destructive', ayuda: 'Podés iniciar una solicitud nueva cuando quieras.', nueva: true },
+              { clave: 'vencidas', titulo: 'Solicitudes vencidas', lista: vencidas, icono: <Clock className="size-5" />, tono: 'bg-secondary text-muted-foreground', ayuda: 'Pasó el plazo para pagar: hay que iniciar una solicitud nueva.', nueva: true },
+            ]}
+          />
 
           {error && <Aviso>{error}</Aviso>}
 
