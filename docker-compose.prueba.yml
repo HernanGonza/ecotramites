@@ -13,6 +13,7 @@ services:
   api:
     environment:
       NODE_ENV: staging
+      PERMITIR_PRUEBA_EN_DOMINIO_REAL: ${PERMITIR_PRUEBA_EN_DOMINIO_REAL:-}
       PAYMENT_PROVIDER: mock
       EMISION_SIMULADA: "1"
       MAIL_PROVIDER: consola

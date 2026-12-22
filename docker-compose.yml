@@ -5,7 +5,7 @@
 # La base es un Postgres PROPIO en este mismo compose (servicio `db`, volumen `pagos_pgdata`). Al levantar, el servicio `migrate`
 # aplica las migraciones pendientes antes de que arranque la API. Login y Storage siguen siendo los de Ecodatos (Supabase), por API.
 # Variables obligatorias en el .env: POSTGRES_PASSWORD (superusuario, solo para migrar) y BOTONERA_DB_PASSWORD (rol de la API).
-name: pagos-ecodatos
+name: ecotramites
 
 # Tope de los registros de cada contenedor (3 archivos de 10 MB): no llenan el disco del servidor.
 x-registros: &registros

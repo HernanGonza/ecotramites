@@ -21,8 +21,8 @@ Las URLs quedan `https://ecotramites.ecologia.misiones.gob.ar/pagos/publico/`, `
 ## Antes de levantar (cosas que no se ven en el repo)
 1. **pfSense**: dominio → puerto 80 de la VM (HTTPS en el pfSense). Que pase `X-Forwarded-Proto` y, si se puede, la IP del cliente en
    `X-Forwarded-For` (HAProxy: `option forwardfor`). Subir el tope de subida a 26 MB (documentos).
-2. **Red de la VM → Ecodatos (10.0.0.231)**: puerto 5432 (base) y 8000 (Supabase interno, `SUPABASE_INTERNAL_URL`). Probar con
-   `nc -vz 10.0.0.231 5432` y `curl http://10.0.0.231:8000/auth/v1/health`.
+2. **Red de la VM → Ecodatos (10.0.0.231)**: puerto 8000 (Supabase interno, `SUPABASE_INTERNAL_URL`). Ya no hace falta el 5432: la base es propia.
+   Probar con `curl http://10.0.0.231:8000/auth/v1/health`.
 3. **CORS de Supabase en Ecodatos**: los fronts de los paneles inician sesión desde el navegador contra
    `https://ecodatos.ecologia.misiones.gob.ar` (`VITE_SUPABASE_URL`). Esa API tiene que aceptar el origen
    `https://ecotramites.ecologia.misiones.gob.ar`; si no, el login de los paneles falla con error de CORS. Verificarlo en el primer ingreso.
@@ -31,7 +31,7 @@ Las URLs quedan `https://ecotramites.ecologia.misiones.gob.ar/pagos/publico/`, `
 5. **Banco**: con el dominio fijo, cargar en el panel de cada cuenta la URL de aviso
    `https://ecotramites.ecologia.misiones.gob.ar/pagos/api/pagos/webhook/<CUENTA>/<token>` y la de retorno
    (`/pagos/publico/pagar/retorno`). El token es `PAGOS_<CUENTA>_WEBHOOK_TOKEN` del `.env`.
-6. **Migraciones**: `select count(*) from pagos._migraciones;` debe dar 25 (la API no arranca si falta alguna). Estado esperado de las
+6. **Migraciones**: las aplica solas el servicio `migrate` (ver la última sección). `select count(*) from pagos._migraciones;` debe dar 26. Referencia de las
    recientes: 0019 y 0022 (solicitud completa), 0020 (consultores y reservas apagados), 0021 (permisos de recaudación), 0023 (ECOportal),
    0025 (cancelar solicitud), 0024 (formularios definitivos de fitosanitarios: **antes** hay que limpiar las solicitudes de prueba con `db/limpieza/`).
 

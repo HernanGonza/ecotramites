@@ -3,7 +3,7 @@
 # Se activa con COMPOSE_FILE=docker-compose.yml:docker-compose.vm.yml en el .env del servidor (ver docs/despliegue-vm.md).
 services:
   web:
-    container_name: pagos-web
+    container_name: ecotramites-web
     ports:
       # Puerto de la VM al que apunta el pfSense. Solo HTTP: el certificado lo pone el pfSense.
       - "${PUERTO_WEB:-80}:80"

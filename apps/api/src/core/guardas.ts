@@ -7,7 +7,9 @@ export function problemasDeConfiguracion(env: Record<string, string | undefined>
   const problemas: string[] = [];
   if (servidor && env.AUTH_LOCAL === 'true') problemas.push('AUTH_LOCAL (paneles sin ingreso) solo se admite en desarrollo.');
   if (servidor && env.STORAGE_LOCAL_DIR?.trim()) problemas.push('STORAGE_LOCAL_DIR (archivos sin sesión) solo se admite en desarrollo.');
-  if (modo !== 'production' && (env.WEB_URL ?? '').includes(DOMINIO_PRODUCCION)) {
+  // Excepción explícita para la etapa de trabajo en la VM: el dominio real con pago simulado y mails en bandeja. Sacarla al salir a producción.
+  const pruebaEnDominioReal = env.PERMITIR_PRUEBA_EN_DOMINIO_REAL === '1';
+  if (modo !== 'production' && (env.WEB_URL ?? '').includes(DOMINIO_PRODUCCION) && !pruebaEnDominioReal) {
     problemas.push(`${DOMINIO_PRODUCCION} es la dirección real: no admite modo prueba ni desarrollo (NODE_ENV debe ser production).`);
   }
   const portal = env.PORTAL_URL?.trim();
@@ -17,6 +19,7 @@ export function problemasDeConfiguracion(env: Record<string, string | undefined>
 }
 
 export function exigirConfiguracionSegura(env: Record<string, string | undefined> = process.env) {
+  if (env.PERMITIR_PRUEBA_EN_DOMINIO_REAL === '1') console.warn('[guardas] PERMITIR_PRUEBA_EN_DOMINIO_REAL=1: modo prueba sobre el dominio real. No es una configuración de producción.');
   const problemas = problemasDeConfiguracion(env);
   if (problemas.length) throw new Error(`Configuración no permitida:\n- ${problemas.join('\n- ')}`);
 }
