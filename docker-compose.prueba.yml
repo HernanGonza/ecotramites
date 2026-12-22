@@ -14,7 +14,8 @@ services:
     environment:
       NODE_ENV: staging
       PERMITIR_PRUEBA_EN_DOMINIO_REAL: ${PERMITIR_PRUEBA_EN_DOMINIO_REAL:-}
-      PAYMENT_PROVIDER: mock
+      # mock = botón "Pagar (simulado)". macroclick = checkout del banco (con credenciales sandbox en el .env).
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
       EMISION_SIMULADA: "1"
       MAIL_PROVIDER: consola
       MAIL_BUZON_ARCHIVO: /data/mail/mails.jsonl
@@ -23,7 +24,8 @@ services:
   web:
     build:
       args:
-        VITE_PAGO_SIMULADO: "1"
+        # "1" muestra el botón simulado; "" lo saca y el front manda al checkout del banco.
+        VITE_PAGO_SIMULADO: ${VITE_PAGO_SIMULADO-1}
 
 volumes:
   mail_buzon:
