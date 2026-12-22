@@ -1,4 +1,3 @@
-import type { ComponentType, SVGProps } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Area,
@@ -13,12 +12,13 @@ import {
 import type { ResumenAdmin } from '@botonera/shared';
 import { Button } from '@/components/ui/button';
 import {
-  DashboardAnalyticsUpIcon,
-  DashboardArrowUpRightIcon,
-  DashboardMoneyBagIcon,
-  DashboardReloadHorizontalIcon,
-  DashboardTaxesIcon,
-} from '@/components/watermelon/capitalio-dashboard/components/capitalio/icons';
+  ArrowUpRight as DashboardArrowUpRightIcon,
+  Cash as DashboardMoneyBagIcon,
+  Receipt as DashboardTaxesIcon,
+  RefreshCw as DashboardReloadHorizontalIcon,
+  TrendingUp as DashboardAnalyticsUpIcon,
+  type LucideIcon,
+} from '@botonera/marca/iconos';
 import {
   DashboardCard,
   DashboardChartTooltip,
@@ -29,7 +29,7 @@ import { etiquetaFecha, formatoPesos, formatoPesosCorto, useApi } from '../api';
 import { EstadoCarga, Pagina, TablaOrdenes, Vacio } from '../comunes';
 import { periodos, usePeriodo } from '../PanelLayout';
 
-type Icono = ComponentType<SVGProps<SVGSVGElement>>;
+type Icono = LucideIcon;
 
 function Indicador({ titulo, valor, icono: Icono, detalle }: { titulo: string; valor: string; icono: Icono; detalle?: React.ReactNode }) {
   return (

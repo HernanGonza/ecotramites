@@ -4,7 +4,8 @@
  * solo se nombran los valores que devuelve.
  */
 
-export type EstadoCertificado = 'vigente' | 'por_comenzar' | 'vencido' | 'revocado';
+/** `reemplazado`: un certificado más nuevo (por una modificación) ocupa su lugar y conserva el mismo vencimiento. */
+export type EstadoCertificado = 'vigente' | 'por_comenzar' | 'vencido' | 'revocado' | 'reemplazado';
 export type EstadoObjeto = 'vigente' | 'vencido' | 'revocado' | 'sin_certificado';
 
 /** Reglas de renovación (`modulos.config.renovacion`). */
@@ -32,6 +33,8 @@ export interface CertificadoVista {
   codigoVerificacion: string;
   revocadoEn: string | null;
   revocadoMotivo: string | null;
+  /** "Depósito · Av. X 123": solo al listar los certificados de una solicitud. */
+  detalle?: string;
 }
 
 /** Un objeto registrado (vehículo, local, depósito…) con su estado actual. */
@@ -54,6 +57,10 @@ export interface ObjetoVista {
   /** Por qué no (si no se puede). */
   motivoNoRenovar: string | null;
   renovacionEnCurso: string | null;
+  /** Se pueden agregar drones o acreditar el curso (solo prestadores con certificado vigente). */
+  puedeModificar: boolean;
+  motivoNoModificar: string | null;
+  modificacionEnCurso: string | null;
   certificados: CertificadoVista[];
 }
 
@@ -86,7 +93,7 @@ export interface TitularFicha extends Omit<TitularResumen, 'objetos' | 'vigentes
   creadoEn: string;
   objetos: ObjetoVista[];
   vinculos: VinculoVista[];
-  solicitudes: { id: string; numero: string; tipo: string; tipoSolicitud: 'alta' | 'renovacion'; estado: string; enviadaEn: string | null; /** Tasa a pagar: solo en las aprobadas, en el tablero de la persona. */ importeCentavos?: number | null }[];
+  solicitudes: { id: string; numero: string; tipo: string; tipoSolicitud: 'alta' | 'renovacion' | 'modificacion'; estado: string; enviadaEn: string | null; /** Tasa a pagar: solo en las aprobadas, en el tablero de la persona. */ importeCentavos?: number | null }[];
 }
 
 export interface TitularesResponse {
@@ -105,7 +112,16 @@ export interface MisTitularesResponse {
   solicitudesSinTitular: TitularFicha['solicitudes'];
 }
 
-/** GET /api/fitosanitarios/verificar/:codigo — datos mínimos y públicos. */
+/** Un bloque de datos del certificado en la página del QR (ej. "Dron 1"). */
+export interface SeccionVerificacion {
+  titulo: string | null;
+  filas: { etiqueta: string; valor: string }[];
+}
+
+/**
+ * GET /api/fitosanitarios/verificar/:codigo — pública, sin sesión: la abre quien escanea el QR (por ejemplo un técnico
+ * en un control). Solo existe para certificados emitidos. Trae la información completa del certificado.
+ */
 export interface VerificacionPublica {
   numero: string;
   estado: EstadoCertificado;
@@ -113,9 +129,19 @@ export interface VerificacionPublica {
   etiqueta: string | null;
   vigenteDesde: string;
   venceEn: string;
+  emitidoEn: string;
   titular: string;
+  /** DNI o CUIT del titular. */
+  titularIdentificador: string | null;
+  titularDomicilio: string | null;
   /** Solo vehículos. */
   vtvVenceEn: string | null;
+  /** Todos los datos del trámite: generales, y uno por ítem (drones, operarios, vehículos). */
+  secciones: SeccionVerificacion[];
+  revocadoMotivo: string | null;
+  /** Certificado que lo reemplazó (si fue modificado) o al que reemplaza. */
+  reemplazadoPor: { numero: string; codigo: string } | null;
+  reemplaza: string | null;
 }
 
 export interface RenovacionResponse {

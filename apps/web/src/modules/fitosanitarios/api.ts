@@ -64,7 +64,6 @@ export const api = {
   crear: (email: string, codigo: string, tipo: string, nueva = false) =>
     pedir<{ numero: string } | { existentes: SolicitudExistente[] }>('/solicitudes', json({ email, codigo, tipo, nueva })),
   continuar: (email: string, codigo: string, numero: string) => pedir<{ ok: true }>('/continuar', json({ email, codigo, numero })),
-  recuperar: (email: string, codigo: string) => pedir<{ ok: true }>('/recuperar', json({ email, codigo })),
   /** Canjea el enlace del mail (un solo uso) por una sesión. */
   abrirSesion: (token: string) => pedir<{ ok: true }>('/sesion', json({ token })),
   solicitud: () => pedir<SolicitudPublica>('/solicitud'),
@@ -83,15 +82,16 @@ export const api = {
   fijarVencimiento: (requisito: string, venceEn: string) =>
     pedir<SolicitudPublica>(`/solicitud/documentos/${encodeURIComponent(requisito)}/vencimiento`, { ...json({ venceEn }), method: 'PUT' }),
   urlDocumento: (id: number) => `${BASE}/solicitud/documentos/${id}`,
+  cancelar: () => pedir<{ ok: true }>('/solicitud/cancelar', { method: 'POST' }),
   enviar: () => pedir<SolicitudPublica>('/solicitud/enviar', { method: 'POST' }),
   /** Crea la orden de pago y devuelve el formulario que el navegador envía al banco. */
   pagar: (reintentar = false) => pedir<{ referencia: string; formulario?: FormularioPago }>('/solicitud/pagar', json({ reintentar })),
   pagarSimulado: () => pedir<{ ok: true; certificadoId: string; numero: string }>('/solicitud/pagar-simulado', { method: 'POST' }),
   /** Abre el PDF del certificado en otra pestaña (se pide con fetch para que viaje la sesión y el número). */
-  abrirCertificado: async () => {
+  abrirCertificado: async (id: string) => {
     const ventana = window.open('', '_blank'); // se abre en el clic: si no, el navegador bloquea la pestaña
     try {
-      const res = await fetch(`${BASE}/solicitud/certificado/pdf`, {
+      const res = await fetch(`${BASE}/solicitud/certificado/pdf?id=${encodeURIComponent(id)}`, {
         credentials: 'same-origin',
         headers: solicitudActual ? { 'X-Solicitud': solicitudActual } : {},
       });
@@ -116,6 +116,7 @@ export const persona = {
   /** Paga varias solicitudes aprobadas con una sola orden (el total lo calcula el servidor). */
   pagar: (numeros: string[], reintentar = false) => pedir<{ referencia: string; formulario?: FormularioPago }>('/persona/pagar', json({ numeros, reintentar }), sinRedirigir),
   renovar: (certificados: string[]) => pedir<RenovacionResponse>('/persona/renovar', json({ certificados }), sinRedirigir),
+  modificar: (certificado: string) => pedir<RenovacionResponse>('/persona/modificar', json({ certificado }), sinRedirigir),
   urlPdf: (certificadoId: string) => `${BASE}/persona/certificados/${certificadoId}/pdf`,
   bajaPropia: (titularId: string) => pedir<{ ok: true }>(`/persona/titulares/${titularId}/baja`, json({}), sinRedirigir),
   pedirBaja: (vinculoId: number) => pedir<{ ok: true }>(`/persona/vinculos/${vinculoId}/pedir-baja`, json({}), sinRedirigir),

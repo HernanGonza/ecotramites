@@ -10,7 +10,7 @@ interface Accesos {
 }
 
 const quien = (p: Persona) => p.nombre || p.email || 'Sin nombre';
-const caja = 'rounded-2xl border border-border bg-white p-5';
+const caja = 'rounded-2xl border border-border bg-card p-5';
 
 export default function Accesos() {
   const [d, setD] = useState<Accesos | null>(null);
@@ -23,7 +23,7 @@ export default function Accesos() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-medium text-verde-800">Accesos</h1>
+        <h1 className="text-2xl font-medium text-foreground">Accesos</h1>
         <p className="mt-1 text-sm text-muted-foreground">Quién entra a cada panel hoy. Solo lectura: los permisos se asignan en Ecodatos.</p>
       </div>
 

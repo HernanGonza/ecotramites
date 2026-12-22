@@ -32,8 +32,8 @@ import {
   type FilaSolicitud,
   requisitosFaltantes,
 } from './solicitudes.js';
-import { aprobarTitularYVinculo, buscarTitulares, certificadoPorId, fichaTitular, titularExistente } from './titulares.js';
-import { pdfDeCertificado } from './certificados.js';
+import { aprobarTitularYVinculo, buscarTitulares, fichaTitular, titularExistente } from './titulares.js';
+import { emitirCertificado, pdfDeCertificado, urlVerificacion } from './certificados.js';
 
 export const panelRouter = Router();
 
@@ -51,6 +51,9 @@ const tomadaPor = (yo: Tecnico) => ({ revisor_id: yo.id, revisor_nombre: yo.nomb
 /** Aprobar, observar o rechazar sin haberla tomado antes también la toma; si ya la tenía otro, no se pisa. */
 const tomarSiFalta = (s: FilaSolicitud, yo: Tecnico) => (s.revisor_id ? {} : tomadaPor(yo));
 const resueltaPor = (yo: Tecnico) => ({ resuelta_en: new Date(), resuelta_por_id: yo.id, resuelta_por_nombre: yo.nombre, resuelta_por_email: yo.email });
+
+/** Listas del panel: primera vez, renovaciones y modificaciones (drones / curso). */
+const CLASES = ['alta', 'renovacion', 'modificacion'];
 
 /** Qué acciones admite cada estado. */
 const accionesPorEstado: Partial<Record<EstadoSolicitud, SolicitudPanel['acciones']>> = {
@@ -74,7 +77,8 @@ async function auditar(client: PoolClient, req: Request, accion: string, s: Fila
 
 panelRouter.get('/solicitudes', lectura, async (req, res, next) => {
   try {
-    const condiciones = ["s.estado <> 'borrador'"]; // los borradores son de la persona, no del área
+    // Los borradores (y los que se cancelaron sin haberse enviado) son de la persona, no del área.
+    const condiciones = ["s.estado <> 'borrador'", "not (s.estado = 'cancelada' and s.enviada_en is null)"];
     const valores: unknown[] = [];
     const agregar = (sql: string, valor: unknown) => {
       valores.push(valor);
@@ -85,7 +89,7 @@ panelRouter.get('/solicitudes', lectura, async (req, res, next) => {
     if (estados.length) agregar(`${sqlEstadoEfectivo('s.')} = any(?::text[])`, estados);
     if (req.query.tipo) agregar('s.tipo = ?', String(req.query.tipo));
     // Primera vez (altas) o renovaciones: son dos listas del panel.
-    if (req.query.clase === 'alta' || req.query.clase === 'renovacion') agregar('s.tipo_solicitud = ?', String(req.query.clase));
+    if (CLASES.includes(String(req.query.clase))) agregar('s.tipo_solicitud = ?', String(req.query.clase));
     const q = String(req.query.q ?? '').trim();
     if (q) {
       valores.push(`%${q.toLowerCase()}%`);
@@ -102,7 +106,7 @@ panelRouter.get('/solicitudes', lectura, async (req, res, next) => {
       pool.query<{
         id: string; numero: string; tipo: string; estado: EstadoSolicitud; email: string; titular: string | null;
         identificador: string | null; enviada_en: Date | null; updated_at: Date; revisor_nombre: string | null; tomada_en: Date | null; abiertas: number;
-        tipo_solicitud: 'alta' | 'renovacion'; titular_id: string | null;
+        tipo_solicitud: 'alta' | 'renovacion' | 'modificacion'; titular_id: string | null;
       }>(
         `select s.id, s.numero, s.tipo, ${sqlEstadoEfectivo('s.')} as estado, s.email, s.datos->>'titular' as titular, s.datos->>'identificador' as identificador,
                 s.enviada_en, s.updated_at, s.revisor_nombre, s.tomada_en, s.tipo_solicitud, s.titular_id,
@@ -115,11 +119,11 @@ panelRouter.get('/solicitudes', lectura, async (req, res, next) => {
       pool.query<{ n: number }>(`select count(*)::int as n from pagos.fito_solicitudes s where ${where}`, valores),
       pool.query<{ estado: EstadoSolicitud; n: number }>(
         `select ${sqlEstadoEfectivo()} as estado, count(*)::int as n from pagos.fito_solicitudes
-          where estado <> 'borrador' ${req.query.clase === 'alta' || req.query.clase === 'renovacion' ? 'and tipo_solicitud = $1' : ''} group by 1`,
-        req.query.clase === 'alta' || req.query.clase === 'renovacion' ? [String(req.query.clase)] : [],
+          where estado <> 'borrador' and not (estado = 'cancelada' and enviada_en is null) ${CLASES.includes(String(req.query.clase)) ? 'and tipo_solicitud = $1' : ''} group by 1`,
+        CLASES.includes(String(req.query.clase)) ? [String(req.query.clase)] : [],
       ),
       // Pendientes de cada lista, sin importar el filtro actual: así el badge de la pestaña avisa dónde hay algo nuevo.
-      pool.query<{ clase: 'alta' | 'renovacion'; n: number }>(
+      pool.query<{ clase: 'alta' | 'renovacion' | 'modificacion'; n: number }>(
         `select tipo_solicitud as clase, count(*)::int as n from pagos.fito_solicitudes where estado = 'enviada' group by 1`,
       ),
     ]);
@@ -130,6 +134,7 @@ panelRouter.get('/solicitudes', lectura, async (req, res, next) => {
       pendientesPorClase: {
         alta: nuevas.rows.find((r) => r.clase === 'alta')?.n ?? 0,
         renovacion: nuevas.rows.find((r) => r.clase === 'renovacion')?.n ?? 0,
+        modificacion: nuevas.rows.find((r) => r.clase === 'modificacion')?.n ?? 0,
       },
       filas: filas.rows.map(
         (f): SolicitudResumenPanel => ({
@@ -183,7 +188,6 @@ panelRouter.get('/solicitudes/:id', lectura, async (req, res, next) => {
       documentos: await Promise.all(
         docs.map(async (d) => ({ ...documentoPublico(d), reemplazado: !!d.reemplazado_en, url: await enlaceFirmado(BUCKET, d.ruta, 600) })),
       ),
-      certificado: s.certificado_id ? await certificadoPorId(s.certificado_id) : null,
       acciones: puedeEditar ? accionesPorEstado[s.estado] ?? [] : [],
     };
     res.json(body);
@@ -215,6 +219,7 @@ panelRouter.post('/solicitudes/:id/aprobar', edicion, async (req, res, next) => 
     const { aprobacionDias = 30 } = (await configModulo()).solicitud;
     // El plazo de pago se cuenta en días de Argentina (no de UTC).
     const { rows: plazo } = await pool.query<{ d: string }>(`select (${SQL_HOY} + $1::int)::text as d`, [aprobacionDias]);
+    let certificadoNuevo: { numero: string; venceEn: string; codigoVerificacion: string } | null = null;
     const s = await enTransaccion(async (client) => {
       const s = await bloquear(client, String(req.params.id));
       exigirAccion(s, 'aprobar');
@@ -232,8 +237,30 @@ panelRouter.post('/solicitudes/:id/aprobar', edicion, async (req, res, next) => 
         },
       );
       await auditar(client, req, 'aprobar', s, { estado: 'aprobada', nota, titularId });
+      // Una modificación no paga tasa: al aprobarla se emite el certificado nuevo, que reemplaza al vigente.
+      if (s.tipo_solicitud === 'modificacion') {
+        const [c] = await emitirCertificado(client, { ...s, estado: 'aprobada', titular_id: titularId }, { actor: 'sistema' });
+        certificadoNuevo = { numero: c.numero, venceEn: c.venceEn, codigoVerificacion: c.codigoVerificacion };
+      }
       return s;
     });
+    if (certificadoNuevo) {
+      const c = certificadoNuevo as { numero: string; venceEn: string; codigoVerificacion: string };
+      await avisar({
+        para: s.email,
+        asunto: `Solicitud ${s.numero}: modificación aprobada`,
+        titulo: 'Tu certificado fue actualizado',
+        parrafos: [
+          `Los técnicos revisaron la solicitud ${s.numero} y está todo en orden.`,
+          ...(nota ? [`Nota del área: ${nota}`] : []),
+          `Emitimos el certificado ${c.numero}, que reemplaza al anterior y mantiene el mismo vencimiento (${c.venceEn.split('-').reverse().join('/')}). No hay tasa que pagar.`,
+          'Podés descargarlo entrando con tu mail a "Mis certificados".',
+        ],
+        boton: { texto: 'Ver el certificado', url: urlVerificacion(c.codigoVerificacion) },
+      });
+      res.json({ ok: true });
+      return;
+    }
     await avisarConEnlace(s.id, ENLACE_AVISO, (url) => ({
       para: s.email,
       asunto: `Solicitud ${s.numero}: aprobada`,

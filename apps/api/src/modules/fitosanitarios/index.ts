@@ -83,7 +83,9 @@ fitosanitariosRouter.use(async (error: unknown, _req: Request, res: Response, ne
     const claves = (/\(([^)]*)\)/.exec(pg.message)?.[1] ?? '').split(',').map((c) => c.trim());
     const cfg = await configModulo().catch(() => null);
     const reqs = [...(cfg?.solicitud.requisitosComunes ?? []), ...(cfg?.solicitud.tipos ?? []).flatMap((t) => t.requisitos)];
-    const lista = claves.map((c) => reqs.find((r) => r.clave === c)?.etiqueta ?? c).join(', ');
+    // `drones.a1.marca` es un campo de un ítem: se busca dentro de su lista.
+    const todos = [...reqs, ...reqs.flatMap((r) => (r.campos ?? []).map((c) => ({ ...c, clave: `${r.clave}.*.${c.clave}` })))];
+    const lista = claves.map((c) => todos.find((r) => r.clave === c.replace(/\.[a-z0-9]+\./, '.*.'))?.etiqueta ?? c).join(', ');
     res.status(409).json({ error: `La solicitud está incompleta o tiene datos inválidos: ${lista}. Tienen que estar todos los campos y documentos requeridos.` });
     return;
   }

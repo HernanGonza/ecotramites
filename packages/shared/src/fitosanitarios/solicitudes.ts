@@ -7,7 +7,8 @@
 
 import type { CertificadoVista } from './titulares.js';
 
-export type TipoRequisito = 'texto' | 'numero' | 'fecha' | 'opcion' | 'documento';
+/** `multiple`: casillas para tildar varias. `lista`: ítems repetibles (vehículos, drones, operarios), cada uno con sus `campos`. */
+export type TipoRequisito = 'texto' | 'numero' | 'fecha' | 'opcion' | 'documento' | 'multiple' | 'lista';
 
 export interface RequisitoSolicitud {
   /** Identificador estable: se usa como clave en `datos` y en los documentos. No cambiarla una vez usada. */
@@ -24,13 +25,102 @@ export interface RequisitoSolicitud {
   venceEn?: boolean;
   /** Poder firmado: solo lo presenta quien no es el titular; no vence y no es obligatorio. */
   soloPoder?: boolean;
+  /** Solo para `multiple`. */
+  elecciones?: { valor: string; etiqueta: string }[];
+  /** Solo para `lista`: qué se pide por cada ítem y cómo se llama ("Dron"). */
+  campos?: RequisitoSolicitud[];
+  item?: string;
+  /** Solo para `lista`: desde esa fecha, al menos un ítem tiene que presentar el documento `clave` (curso del operario). */
+  alMenosUno?: { clave: string; desde: string | null };
+  /** Se pide solo si otro dato tiene ese valor (ej. drones solo si usa drones). */
+  siDato?: { clave: string; valor: string };
+  /** Solo en renovaciones (declaración jurada anual). */
+  soloRenovacion?: boolean;
+  /** Obligatorio solo si el titular es persona jurídica (CUIT que empieza con 3). */
+  obligatorioSiJuridica?: boolean;
+  /** Modelo para descargar, ruta relativa a la web pública. */
+  plantilla?: string;
+  /** Lo completa `expandirRequisitos`: a qué lista e ítem pertenece. */
+  grupo?: { clave: string; id: string };
+}
+
+/** Cómo se traduce una solicitud en certificados: uno solo, uno por casilla tildada o uno por ítem de una lista. */
+export type ReglaCertificados =
+  | { por: 'solicitud'; slug: string; etiquetaClave: string }
+  | { por: 'opcion'; clave: string; etiquetaClave: string }
+  | { por: 'lista'; clave: string; slug: string; etiquetaClave: string };
+
+/** Un certificado que va a salir de la solicitud. `slug` es el tipo de certificado y el concepto de su tasa. */
+export interface ItemCertificado {
+  slug: string;
+  nombre: string;
+  /** Id del ítem de la lista (vehículos). */
+  item: string | null;
+  etiqueta: string | null;
+}
+
+export const MAX_ITEMS = 30;
+
+/** Ids de los ítems cargados en una lista (`datos[clave]` = "a1,b2"). */
+export const idsDeLista = (datos: Record<string, string>, clave: string): string[] =>
+  [...new Set((datos[clave] ?? '').split(',').filter((x) => /^[a-z0-9]{1,12}$/.test(x)))].slice(0, MAX_ITEMS);
+
+export const elegidosDe = (datos: Record<string, string>, clave: string): string[] => (datos[clave] ?? '').split(',').filter(Boolean);
+
+export const esJuridica = (identificador: string | undefined) => /^3\d{10}$/.test((identificador ?? '').replace(/\D/g, ''));
+
+export const hoyArgentina = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+
+/**
+ * Convierte la definición de un tipo en los requisitos concretos de UNA solicitud: saca lo que no corresponde y
+ * agrega, por cada ítem de cada lista, sus campos con clave `lista.id.campo`. La misma regla está en Postgres (0024).
+ */
+export function expandirRequisitos(definicion: RequisitoSolicitud[], datos: Record<string, string>, renovacion: boolean): RequisitoSolicitud[] {
+  const salida: RequisitoSolicitud[] = [];
+  for (const r of definicion) {
+    if (r.soloRenovacion && !renovacion) continue;
+    if (r.siDato && datos[r.siDato.clave] !== r.siDato.valor) continue;
+    if (r.tipo !== 'lista') {
+      salida.push(r.obligatorioSiJuridica ? { ...r, obligatorio: esJuridica(datos.identificador) } : r);
+      continue;
+    }
+    salida.push(r);
+    idsDeLista(datos, r.clave).forEach((id, i) => {
+      for (const c of r.campos ?? []) {
+        salida.push({ ...c, clave: `${r.clave}.${id}.${c.clave}`, etiqueta: `${r.item} ${i + 1} · ${c.etiqueta}`, grupo: { clave: r.clave, id } });
+      }
+    });
+  }
+  return salida;
+}
+
+/** Los certificados que corresponden a lo que la persona cargó o tildó. */
+export function itemsDeCertificado(tipo: { nombre: string; certificados: ReglaCertificados; requisitos: RequisitoSolicitud[] }, datos: Record<string, string>): ItemCertificado[] {
+  const regla = tipo.certificados;
+  if (regla.por === 'solicitud') {
+    return [{ slug: regla.slug, nombre: tipo.nombre, item: null, etiqueta: datos[regla.etiquetaClave] || null }];
+  }
+  if (regla.por === 'opcion') {
+    const elecciones = tipo.requisitos.find((r) => r.clave === regla.clave)?.elecciones ?? [];
+    return elecciones
+      .filter((e) => elegidosDe(datos, regla.clave).includes(e.valor))
+      .map((e) => ({ slug: e.valor, nombre: e.etiqueta, item: null, etiqueta: datos[regla.etiquetaClave] || null }));
+  }
+  const lista = tipo.requisitos.find((r) => r.clave === regla.clave);
+  return idsDeLista(datos, regla.clave).map((id, i) => {
+    const etiqueta = datos[`${regla.clave}.${id}.${regla.etiquetaClave}`] || null;
+    return { slug: regla.slug, nombre: `${lista?.item ?? tipo.nombre} ${etiqueta ?? i + 1}`, item: id, etiqueta };
+  });
 }
 
 export interface TipoSolicitud {
   slug: string;
   nombre: string;
   descripcion?: string;
+  /** "por cada actividad": acompaña a la tasa. */
+  unidad?: string;
   requisitos: RequisitoSolicitud[];
+  certificados: ReglaCertificados;
 }
 
 /** `modulos.config.solicitud` */
@@ -43,12 +133,15 @@ export interface ConfigSolicitud {
 }
 
 export const estadosSolicitud = [
-  'borrador', 'enviada', 'en_revision', 'observada', 'aprobada', 'pagada', 'emitida', 'rechazada', 'vencida',
+  'borrador', 'enviada', 'en_revision', 'observada', 'aprobada', 'pagada', 'emitida', 'rechazada', 'vencida', 'cancelada',
 ] as const;
 export type EstadoSolicitud = (typeof estadosSolicitud)[number];
 
 /** Estados en los que la persona puede cargar o corregir. */
 export const estadosEditables: EstadoSolicitud[] = ['borrador', 'observada'];
+
+/** Estados en los que la persona todavía puede cancelar: sin pagar. */
+export const estadosCancelables: EstadoSolicitud[] = ['borrador', 'enviada', 'en_revision', 'observada', 'aprobada'];
 
 export const etiquetasEstado: Record<EstadoSolicitud, string> = {
   borrador: 'En preparación',
@@ -60,6 +153,7 @@ export const etiquetasEstado: Record<EstadoSolicitud, string> = {
   emitida: 'Certificado emitido',
   rechazada: 'Rechazada',
   vencida: 'Vencida',
+  cancelada: 'Cancelada',
 };
 
 /** Formatos de documento aceptados y su tamaño máximo. */
@@ -97,6 +191,10 @@ export function errorDeValor(req: RequisitoSolicitud, valor: string | undefined)
       return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? null : 'La fecha no es válida.';
     case 'opcion':
       return req.opciones?.includes(v) ? null : 'Elegí una de las opciones.';
+    case 'multiple':
+      return v.split(',').every((x) => req.elecciones?.some((e) => e.valor === x)) ? null : 'Elegí entre las opciones.';
+    case 'lista':
+      return /^[a-z0-9]{1,12}(,[a-z0-9]{1,12})*$/.test(v) && v.split(',').length <= MAX_ITEMS ? null : `Podés cargar hasta ${MAX_ITEMS}.`;
     case 'texto':
       if (req.formato === 'dni-cuit') {
         const d = v.replace(/\D/g, '');
@@ -139,10 +237,15 @@ export function requisitosPendientes(
         return !!r.venceEn && conDocumento.has(r.clave) && sinFecha.has(r.clave);
       }
       const v = (datos[r.clave] ?? '').trim();
-      return (r.obligatorio && !v) || errorDeValor(r, v) !== null;
+      return (r.obligatorio && !v) || errorDeValor(r, v) !== null || faltaEnLaLista(r, datos, conDocumento);
     })
     .map((r) => r.clave);
 }
+
+/** Pasada la fecha límite, al menos un ítem de la lista tiene que haber presentado el documento. */
+const faltaEnLaLista = (r: RequisitoSolicitud, datos: Record<string, string>, documentos: Set<string>) =>
+  r.tipo === 'lista' && !!r.alMenosUno?.desde && hoyArgentina() >= r.alMenosUno.desde &&
+  !idsDeLista(datos, r.clave).some((id) => documentos.has(`${r.clave}.${id}.${r.alMenosUno!.clave}`));
 
 /** Lo mismo que requisitosPendientes, pero con un mensaje claro para cada requisito (se muestra tal cual en pantalla). */
 export function mensajesPendientes(
@@ -165,7 +268,12 @@ export function mensajesPendientes(
         };
       }
       const v = (datos[r.clave] ?? '').trim();
+      if (!v && r.tipo === 'lista') return { clave: r.clave, mensaje: `Agregá al menos un ítem en "${r.etiqueta}".` };
+      if (!v && r.tipo === 'multiple') return { clave: r.clave, mensaje: `Tildá al menos una opción en "${r.etiqueta}".` };
       if (!v) return { clave: r.clave, mensaje: `El campo "${r.etiqueta}" tiene que estar completo.` };
+      if (faltaEnLaLista(r, datos, conDocumento)) {
+        return { clave: r.clave, mensaje: `En "${r.etiqueta}" al menos uno tiene que presentar el certificado del curso.` };
+      }
       return { clave: r.clave, mensaje: `"${r.etiqueta}": ${errorDeValor(r, v) ?? 'el valor no es válido.'}` };
     });
 }
@@ -207,8 +315,9 @@ export interface TipoSolicitudPublico {
   slug: string;
   nombre: string;
   descripcion: string | null;
+  unidad: string | null;
   requisitos: RequisitoSolicitud[];
-  /** Null si la tarifa todavía no está cargada. */
+  /** Tasa de cada certificado. Null si la tarifa todavía no está cargada. */
   importeCentavos: number | null;
 }
 
@@ -217,7 +326,15 @@ export interface SolicitudPublica {
   numero: string;
   estado: EstadoSolicitud;
   email: string;
+  /** `tipo.requisitos` viene ya expandido para los datos cargados. */
   tipo: TipoSolicitudPublico;
+  /** La definición sin expandir: el formulario la expande a medida que se agregan ítems. */
+  definicion: RequisitoSolicitud[];
+  /** Un renglón por certificado que va a salir, con su tasa. */
+  lineas: { nombre: string; importeCentavos: number | null }[];
+  /** Total a pagar. Null si falta alguna tarifa o no hay nada elegido. */
+  importeCentavos: number | null;
+  certificados: CertificadoVista[];
   datos: Record<string, string>;
   documentos: DocumentoSolicitud[];
   observaciones: ObservacionSolicitud[];
@@ -225,9 +342,10 @@ export interface SolicitudPublica {
   /** Claves de requisitos que faltan o tienen errores. */
   pendientes: string[];
   puedeEditar: boolean;
-  tipoSolicitud: 'alta' | 'renovacion';
+  tipoSolicitud: 'alta' | 'renovacion' | 'modificacion';
   /** Certificado que renueva (solo renovaciones). */
   renuevaCertificadoId: string | null;
+  modificaCertificadoId: string | null;
   /** Certificado emitido por esta solicitud (null hasta que se paga). */
   certificadoId: string | null;
   enviadaEn: string | null;
@@ -250,7 +368,7 @@ export interface SolicitudResumenPanel {
   revisorNombre: string | null;
   tomadaEn: string | null;
   observacionesAbiertas: number;
-  tipoSolicitud: 'alta' | 'renovacion';
+  tipoSolicitud: 'alta' | 'renovacion' | 'modificacion';
   titularId: string | null;
 }
 
@@ -258,7 +376,7 @@ export interface SolicitudesPanelResponse {
   total: number;
   porEstado: Partial<Record<EstadoSolicitud, number>>;
   /** Solicitudes nuevas (enviadas, que ningún técnico tomó) de cada lista: lo que muestra el badge de las pestañas. */
-  pendientesPorClase: Record<'alta' | 'renovacion', number>;
+  pendientesPorClase: Record<'alta' | 'renovacion' | 'modificacion', number>;
   filas: SolicitudResumenPanel[];
 }
 
@@ -279,8 +397,6 @@ export interface SolicitudPanel extends Omit<SolicitudPublica, 'documentos' | 'p
   resuelta: PersonaRevision | null;
   documentos: (DocumentoSolicitud & { url: string; reemplazado: boolean })[];
   titularId: string | null;
-  /** Certificado que emitió la solicitud (estado `emitida`). */
-  certificado: CertificadoVista | null;
   /** Qué acciones admite el estado actual (y el permiso del usuario). */
   acciones: ('tomar' | 'aprobar' | 'observar' | 'rechazar')[];
 }

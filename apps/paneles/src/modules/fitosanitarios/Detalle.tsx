@@ -1,7 +1,7 @@
 import Cargando from '@botonera/marca/Cargando';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Download, FileText, Hand, ImageIcon, Loader2, MessageSquareWarning, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Download, FileText, Hand, ImageIcon, Loader2, MessageSquareWarning, X, ZoomIn, ZoomOut } from '@botonera/marca/iconos';
 import type { CertificadoVista, PersonaRevision, RequisitoSolicitud, SolicitudPanel } from '@botonera/shared';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -84,13 +84,14 @@ export default function Detalle() {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-medium tabular-nums text-verde-800">{s.numero}</h1>
+            <h1 className="text-2xl font-medium tabular-nums text-foreground">{s.numero}</h1>
             <EstadoBadge estado={s.estado} />
-            {s.tipoSolicitud === 'renovacion' && <span className="rounded-full bg-azul-600/10 px-2.5 py-0.5 text-xs font-medium text-azul-600">Renovación</span>}
+            {s.tipoSolicitud === 'modificacion' && <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-medium text-accent-foreground">Modificación</span>}
+            {s.tipoSolicitud === 'renovacion' && <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">Renovación</span>}
           </div>
           {s.titularId && (
             <p className="mt-1 text-sm">
-              <Link to={`../titulares/${s.titularId}`} className="text-verde-700 hover:underline">Ver el titular y sus certificados →</Link>
+              <Link to={`../titulares/${s.titularId}`} className="group text-primary"><span className="group-hover:underline">Ver el titular y sus certificados</span> →</Link>
             </p>
           )}
           {s.titularExistente && (
@@ -98,7 +99,7 @@ export default function Detalle() {
               <p className="font-medium text-destructive">El DNI o CUIT ya está registrado a nombre de {s.titularExistente.nombre}.</p>
               <p>
                 Representantes actuales: {s.titularExistente.correos.join(', ') || 'ninguno'}. Al aprobar, {s.email} accede a todos sus certificados: verifique que corresponda.{' '}
-                <Link to={`../titulares/${s.titularExistente.id}`} className="text-verde-700 hover:underline">Ver el titular →</Link>
+                <Link to={`../titulares/${s.titularExistente.id}`} className="group text-primary"><span className="group-hover:underline">Ver el titular</span> →</Link>
               </p>
             </div>
           )}
@@ -139,13 +140,13 @@ export default function Detalle() {
         </p>
       )}
       <Situacion s={s} abiertas={abiertas.length} />
-      {s.certificado && <CertificadoEmitido cert={s.certificado} />}
+      {s.certificados.map((c) => <CertificadoEmitido key={c.id} cert={c} />)}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        <section className="rounded-2xl border border-border bg-white">
+        <section className="rounded-2xl border border-border bg-card">
           <h2 className="border-b border-border px-6 py-4 font-medium">Requisitos presentados</h2>
           <ul className="divide-y divide-border">
-            {s.tipo.requisitos.map((r) => (
+            {s.tipo.requisitos.filter((r) => r.tipo !== 'lista').map((r) => (
               <Requisito key={r.clave} r={r} s={s} onAbrir={abrir} />
             ))}
           </ul>
@@ -154,7 +155,7 @@ export default function Detalle() {
         <aside className="flex flex-col gap-6">
           <Revision s={s} />
           {generales.length > 0 && (
-            <section className="rounded-2xl border border-border bg-white p-5">
+            <section className="rounded-2xl border border-border bg-card p-5">
               <h2 className="mb-3 font-medium">Observaciones generales</h2>
               <ul className="flex flex-col gap-3">
                 {generales.map((o) => (
@@ -163,12 +164,12 @@ export default function Detalle() {
               </ul>
             </section>
           )}
-          <section className="rounded-2xl border border-border bg-white p-5">
+          <section className="rounded-2xl border border-border bg-card p-5">
             <h2 className="mb-3 font-medium">Historial</h2>
             <ol className="flex flex-col gap-4 border-l border-border pl-4">
               {s.historial.map((h, i) => (
                 <li key={i} className="relative text-sm">
-                  <span className="absolute top-1.5 -left-[1.3rem] size-2 rounded-full bg-verde-500" />
+                  <span className="absolute top-1.5 -left-[1.3rem] size-2 rounded-full bg-primary" />
                   <EstadoBadge estado={h.estado} />
                   <div className="mt-1 text-xs text-muted-foreground">
                     {fechaHora(h.fecha)} · {h.actorNombre ?? actores[h.actor]}
@@ -214,7 +215,7 @@ function Volver({ children }: { children: ReactNode }) {
 
 /** El certificado que emitió esta solicitud: datos de vigencia y el PDF (con su QR) tal como lo recibe la persona. */
 function CertificadoEmitido({ cert }: { cert: CertificadoVista }) {
-  const estados = { vigente: 'Vigente', por_comenzar: 'Vigencia por comenzar', vencido: 'Vencido', revocado: 'Revocado' } as const;
+  const estados = { vigente: 'Vigente', por_comenzar: 'Vigencia por comenzar', vencido: 'Vencido', revocado: 'Revocado', reemplazado: 'Reemplazado por una modificación' } as const;
   async function ver() {
     try {
       await abrirPdf(`${RUTA}/certificados/${cert.id}/pdf`);
@@ -223,9 +224,9 @@ function CertificadoEmitido({ cert }: { cert: CertificadoVista }) {
     }
   }
   return (
-    <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-verde-500/40 bg-white p-5">
+    <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/40 bg-card p-5">
       <div>
-        <h2 className="font-medium text-verde-800">Certificado emitido</h2>
+        <h2 className="font-medium text-foreground">Certificado emitido{cert.detalle ? `: ${cert.detalle}` : ''}</h2>
         <p className="mt-1 text-sm">
           <strong className="tabular-nums">{cert.numero}</strong> ·{' '}
           <span className={cn(cert.estado === 'vigente' ? 'text-ok' : cert.estado === 'por_comenzar' ? 'text-muted-foreground' : 'text-destructive')}>{estados[cert.estado]}</span>
@@ -250,15 +251,16 @@ function Situacion({ s, abiertas }: { s: SolicitudPanel; abiertas: number }) {
   if (s.estado === 'aprobada') texto = `Aprobada por ${s.resuelta?.nombre ?? 'un técnico'}. La persona tiene hasta el ${fecha(s.aprobacionVence)} para pagar la tasa.`;
   if (s.estado === 'rechazada') texto = `Rechazada. Motivo: ${s.motivoRechazo ?? '—'}`;
   if (s.estado === 'vencida') texto = 'La aprobación venció sin que se pagara la tasa.';
+  if (s.estado === 'cancelada') texto = 'La persona canceló la solicitud.';
   if (!texto) return null;
-  return <p className="mb-6 rounded-xl bg-crema-200 px-4 py-3 text-sm text-verde-900">{texto}</p>;
+  return <p className="mb-6 rounded-xl bg-secondary px-4 py-3 text-sm text-foreground">{texto}</p>;
 }
 
 /** Quién la tomó y quién la resolvió, con fecha y hora. El paso a paso completo está en el historial. */
 function Revision({ s }: { s: SolicitudPanel }) {
   const resolucion = s.estado === 'rechazada' ? 'Rechazada por' : 'Aprobada por';
   return (
-    <section className="rounded-2xl border border-border bg-white p-5">
+    <section className="rounded-2xl border border-border bg-card p-5">
       <h2 className="mb-3 font-medium">Revisión</h2>
       <dl className="flex flex-col gap-3 text-sm">
         <Persona titulo="Enviada" p={s.enviadaEn ? { nombre: null, email: s.email, fecha: s.enviadaEn } : null} vacio="Todavía no se envió" />
@@ -274,7 +276,7 @@ function Revision({ s }: { s: SolicitudPanel }) {
 function Persona({ titulo, p, vacio }: { titulo: string; p: PersonaRevision | null; vacio: string }) {
   return (
     <div>
-      <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{titulo}</dt>
+      <dt className="text-xs font-medium text-muted-foreground">{titulo}</dt>
       {p ? (
         <dd className="mt-0.5">
           {p.nombre && <div className="font-medium">{p.nombre}</div>}
@@ -296,8 +298,8 @@ function Requisito({ r, s, onAbrir }: { r: RequisitoSolicitud; s: SolicitudPanel
   const anteriores = docs.filter((d) => d.reemplazado);
 
   return (
-    <li className={cn('px-6 py-4', abierta && 'bg-rosa-600/5')}>
-      <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{r.etiqueta}</div>
+    <li className={cn('px-6 py-4', abierta && 'bg-primary/5')}>
+      <div className="text-xs font-medium text-muted-foreground">{r.etiqueta}</div>
       {r.tipo === 'documento' ? (
         vigente ? (
           <Archivo d={vigente} onAbrir={onAbrir} />
@@ -305,7 +307,9 @@ function Requisito({ r, s, onAbrir }: { r: RequisitoSolicitud; s: SolicitudPanel
           <p className="mt-1 text-muted-foreground">{r.obligatorio ? 'Falta el documento' : 'No presentó'}</p>
         )
       ) : (
-        <p className="mt-1 break-words">{s.datos[r.clave] || <span className="text-muted-foreground">—</span>}</p>
+        <p className="mt-1 break-words">
+          {(r.tipo === 'multiple' ? (s.datos[r.clave] ?? '').split(',').map((x) => r.elecciones?.find((e) => e.valor === x)?.etiqueta ?? x).join(', ') : s.datos[r.clave]) || <span className="text-muted-foreground">—</span>}
+        </p>
       )}
       {anteriores.length > 0 && (
         <details className="mt-2 text-sm">
@@ -336,9 +340,9 @@ function Archivo({ d, onAbrir }: { d: Doc; onAbrir: (id: number) => void }) {
     <button
       type="button"
       onClick={() => onAbrir(d.id)}
-      className="mt-1 inline-flex max-w-full cursor-pointer items-center gap-2 rounded-lg border border-border bg-white px-3 py-2 text-left text-sm transition-colors hover:border-verde-500 hover:bg-crema/50"
+      className="mt-1 inline-flex max-w-full cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-sm transition-colors hover:border-primary hover:bg-background/50"
     >
-      <Icono className="size-4 shrink-0 text-verde-600" />
+      <Icono className="size-4 shrink-0 text-primary" />
       <span className="truncate">{d.nombre}</span>
       <span className="shrink-0 text-xs text-muted-foreground">
         {tamano(d.bytes)} · {fecha(d.subidoEn)}
@@ -451,7 +455,7 @@ function VisorDocumento({ docs, indice, requisitos, onCambiar, onCerrar, onVenci
           </Button>
         </DialogHeader>
 
-        <div className={cn('relative min-h-0 flex-1 bg-crema-200/60', esImagen && zoom ? 'overflow-auto' : 'overflow-hidden')}>
+        <div className={cn('relative min-h-0 flex-1 bg-secondary/60', esImagen && zoom ? 'overflow-auto' : 'overflow-hidden')}>
           {error ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
               <p>{error}</p>
@@ -466,11 +470,11 @@ function VisorDocumento({ docs, indice, requisitos, onCambiar, onCerrar, onVenci
                 src={listo}
                 alt={etiqueta}
                 onClick={() => setZoom((z) => !z)}
-                className={cn('rounded-lg bg-white shadow-sm', zoom ? 'max-w-none cursor-zoom-out' : 'max-h-[calc(92svh-8rem)] max-w-full cursor-zoom-in object-contain')}
+                className={cn('rounded-lg bg-card shadow-sm', zoom ? 'max-w-none cursor-zoom-out' : 'max-h-[calc(92svh-8rem)] max-w-full cursor-zoom-in object-contain')}
               />
             </div>
           ) : (
-            <iframe src={listo} title={etiqueta} className="h-full w-full border-0 bg-white" />
+            <iframe src={listo} title={etiqueta} className="h-full w-full border-0 bg-card" />
           )}
         </div>
 
@@ -494,7 +498,7 @@ function VisorDocumento({ docs, indice, requisitos, onCambiar, onCerrar, onVenci
 
 function Observacion({ texto, autor, fecha: creada, resuelta }: { texto: string; autor: string | null; fecha: string; resuelta: boolean }) {
   return (
-    <li className={cn('rounded-lg border px-3 py-2 text-sm', resuelta ? 'border-border text-muted-foreground' : 'border-rosa-300 bg-white')}>
+    <li className={cn('rounded-lg border px-3 py-2 text-sm', resuelta ? 'border-border text-muted-foreground' : 'border-primary/40 bg-card')}>
       <p className="whitespace-pre-line">{texto}</p>
       <p className="mt-1 text-xs text-muted-foreground">
         {autor ?? 'Técnico'} · {fechaHora(creada)} · {resuelta ? 'Corregida' : 'Sin corregir'}
@@ -543,7 +547,10 @@ function DialogoAccion({ accion, s, onCerrar, onHecho }: { accion: Accion | null
   }, [accion]);
 
   if (!accion) return null;
-  const t = textos[accion];
+  const modif = s.tipoSolicitud === 'modificacion';
+  const t = accion === 'aprobar' && modif
+    ? { ...textos.aprobar, descripcion: 'No lleva tasa: al aprobar se emite el certificado nuevo, que reemplaza al vigente y mantiene su vencimiento. La persona recibe un mail.' }
+    : textos[accion];
 
   async function enviar() {
     let body: unknown;
@@ -552,7 +559,9 @@ function DialogoAccion({ accion, s, onCerrar, onHecho }: { accion: Accion | null
       body = { nota: texto };
       pregunta = {
         titulo: '¿Aprobar la solicitud?',
-        texto: `${s.numero}: le llega un mail a ${s.email} para que pague la tasa.`,
+        texto: modif
+          ? `${s.numero}: se emite el certificado nuevo, que reemplaza al vigente (sin tasa), y le llega un mail a ${s.email}.`
+          : `${s.numero}: le llega un mail a ${s.email} para que pague la tasa.`,
         boton: 'Sí, aprobar',
         icono: 'question',
       };
@@ -607,14 +616,14 @@ function DialogoAccion({ accion, s, onCerrar, onHecho }: { accion: Accion | null
 
         {accion === 'observar' && (
           <ul className="flex flex-col gap-2">
-            {s.tipo.requisitos.map((r) => {
+            {s.tipo.requisitos.filter((r) => r.tipo !== 'lista').map((r) => {
               const marcado = r.clave in porRequisito;
               return (
-                <li key={r.clave} className={cn('rounded-lg border px-3 py-2', marcado ? 'border-rosa-300' : 'border-border')}>
+                <li key={r.clave} className={cn('rounded-lg border px-3 py-2', marcado ? 'border-primary/40' : 'border-border')}>
                   <label className="flex cursor-pointer items-center gap-2 text-sm">
                     <input
                       type="checkbox"
-                      className="size-4 accent-rosa-600"
+                      className="size-4 accent-primary"
                       checked={marcado}
                       onChange={(e) =>
                         setPorRequisito(({ [r.clave]: _, ...resto }) => (e.target.checked ? { ...resto, [r.clave]: '' } : resto))

@@ -1,7 +1,7 @@
 import Cargando from '@botonera/marca/Cargando';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Download } from 'lucide-react';
+import { Download } from '@botonera/marca/iconos';
 import type { ObjetoVista, TitularFicha } from '@botonera/shared';
 import { Button } from '@/components/ui/button';
 import { avisoError, avisoExito, pedirTexto } from '@/lib/alertas';
@@ -56,7 +56,7 @@ export default function FichaTitular() {
 
   const Volver = ({ children }: { children: React.ReactNode }) => (
     <div>
-      <VolverAtras etiqueta="Titulares" relative="path" className="mb-4 inline-flex items-center gap-1.5 text-sm text-verde-700 hover:underline" />
+      <VolverAtras etiqueta="Titulares" relative="path" className="mb-4 inline-flex items-center gap-1.5 text-sm text-primary hover:underline" />
       {children}
     </div>
   );
@@ -64,21 +64,21 @@ export default function FichaTitular() {
 
   return (
     <Volver>
-      <h1 className="text-2xl font-medium text-verde-800">{t.nombre}</h1>
+      <h1 className="text-2xl font-medium text-foreground">{t.nombre}</h1>
       <p className="mt-1 text-muted-foreground">
         {[t.cuit && `CUIT ${t.cuit}`, t.dni && `DNI ${t.dni}`, t.tipoPersona === 'juridica' ? 'Persona jurídica' : 'Persona física', t.telefono, t.domicilio].filter(Boolean).join(' · ')}
       </p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_20rem]">
         <section className="flex flex-col gap-4">
-          {!t.objetos.length && <p className="rounded-2xl border border-border bg-white p-6 text-muted-foreground">Todavía no tiene certificados emitidos.</p>}
+          {!t.objetos.length && <p className="rounded-2xl border border-border bg-card p-6 text-muted-foreground">Todavía no tiene certificados emitidos.</p>}
           {t.objetos.map((o) => (
-            <article key={o.id} className="rounded-2xl border border-border bg-white p-5">
+            <article key={o.id} className="rounded-2xl border border-border bg-card p-5">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-medium">{o.tipoNombre}</h2>
-                {o.etiqueta && <span className="rounded-md bg-crema-200 px-2 py-0.5 font-mono text-sm">{o.etiqueta}</span>}
+                {o.etiqueta && <span className="rounded-md bg-secondary px-2 py-0.5 font-mono text-sm">{o.etiqueta}</span>}
                 <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-medium', tono[o.estado])}>{texto[o.estado]}</span>
-                {o.renovacionEnCurso && <span className="text-xs text-azul-600">Renovación en curso: {o.renovacionEnCurso}</span>}
+                {o.renovacionEnCurso && <span className="text-xs text-primary">Renovación en curso: {o.renovacionEnCurso}</span>}
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
                 Registrado el {fecha(o.fechaRegistro)}
@@ -97,7 +97,7 @@ export default function FichaTitular() {
                     <strong className="font-medium tabular-nums">{c.numero}</strong>
                     <span className="text-muted-foreground">{fecha(c.vigenteDesde)} → {fecha(c.venceEn)}</span>
                     <span className={cn('text-xs', c.estado === 'vigente' ? 'text-ok' : c.estado === 'revocado' || c.estado === 'vencido' ? 'text-destructive' : 'text-muted-foreground')}>
-                      {{ vigente: 'vigente', por_comenzar: 'por comenzar', vencido: 'vencido', revocado: 'revocado' }[c.estado]}
+                      {{ vigente: 'vigente', por_comenzar: 'por comenzar', vencido: 'vencido', revocado: 'revocado', reemplazado: 'reemplazado' }[c.estado]}
                     </span>
                     {c.revocadoMotivo && <span className="text-xs text-muted-foreground">({c.revocadoMotivo})</span>}
                     <Button variant="ghost" size="sm" onClick={() => abrirPdf(`${RUTA}/certificados/${c.id}/pdf`).catch((e) => avisoError('No se pudo abrir el certificado', (e as Error).message))}><Download /> PDF</Button>
@@ -112,7 +112,7 @@ export default function FichaTitular() {
         </section>
 
         <aside className="flex flex-col gap-6">
-          <section className="rounded-2xl border border-border bg-white p-5">
+          <section className="rounded-2xl border border-border bg-card p-5">
             <h2 className="mb-3 font-medium">Representantes</h2>
             <ul className="flex flex-col gap-3 text-sm">
               {t.vinculos.map((v) => (
@@ -130,12 +130,12 @@ export default function FichaTitular() {
               ))}
             </ul>
           </section>
-          <section className="rounded-2xl border border-border bg-white p-5">
+          <section className="rounded-2xl border border-border bg-card p-5">
             <h2 className="mb-3 font-medium">Solicitudes</h2>
             <ul className="flex flex-col gap-2 text-sm">
               {t.solicitudes.map((s) => (
                 <li key={s.id}>
-                  <Link to={`../${s.id}`} relative="path" className="text-verde-700 hover:underline">{s.numero}</Link>{' '}
+                  <Link to={`../${s.id}`} relative="path" className="text-primary hover:underline">{s.numero}</Link>{' '}
                   <span className="text-muted-foreground">· {s.tipoSolicitud === 'renovacion' ? 'renovación' : 'alta'} · {s.estado}</span>
                 </li>
               ))}

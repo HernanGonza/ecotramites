@@ -3,7 +3,7 @@
 import Cargando from '@botonera/marca/Cargando';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, Download, History, Loader2, LogOut, MailCheck, RefreshCcw } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Download, History, Loader2, LogOut, MailCheck, RefreshCcw } from '@botonera/marca/iconos';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FloatingInput } from '@/components/watermelon/floating-input';
@@ -22,7 +22,7 @@ const colorObjeto: Record<ObjetoVista['estado'], string> = {
   vigente: 'bg-ok/12 text-ok',
   vencido: 'bg-destructive/10 text-destructive',
   revocado: 'bg-destructive/10 text-destructive',
-  sin_certificado: 'bg-crema-200 text-verde-800',
+  sin_certificado: 'bg-secondary text-foreground',
 };
 const textoObjeto: Record<ObjetoVista['estado'], string> = {
   vigente: 'Vigente', vencido: 'Vencido', revocado: 'Revocado', sin_certificado: 'Sin certificado',
@@ -65,10 +65,10 @@ function Ingreso({ alEntrar }: { alEntrar: () => void }) {
 
   return (
     <Tarjeta k="ingreso">
-      <span className="mb-4 flex size-12 items-center justify-center rounded-full bg-crema-200 text-verde-600">
+      <span className="mb-4 flex size-12 items-center justify-center rounded-full bg-secondary text-primary">
         <MailCheck className="size-6" />
       </span>
-      <h2 className="text-xl font-medium text-verde-800">Entrá con tu mail</h2>
+      <h2 className="text-xl font-medium text-foreground">Entrá con tu mail</h2>
       <p className="mt-1 text-muted-foreground">
         {paso === 'mail'
           ? 'Te mandamos un código para confirmar que el mail es tuyo. Vas a ver los certificados de los titulares a los que tu mail está vinculado.'
@@ -77,7 +77,7 @@ function Ingreso({ alEntrar }: { alEntrar: () => void }) {
       <form className="mt-6 flex flex-col gap-3 sm:flex-row" onSubmit={paso === 'mail' ? pedir : entrar}>
         <div className="flex-1">
           {paso === 'mail' ? (
-            <FloatingInput label="Mail" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} labelClassName="bg-white" className="h-12 bg-white text-base" />
+            <FloatingInput label="Mail" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} labelClassName="bg-card" className="h-12 bg-card text-base" />
           ) : (
             <FloatingInput
               label="Código"
@@ -87,8 +87,8 @@ function Ingreso({ alEntrar }: { alEntrar: () => void }) {
               required
               value={codigo}
               onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))}
-              labelClassName="bg-white"
-              className="h-12 bg-white text-base tracking-[0.4em]"
+              labelClassName="bg-card"
+              className="h-12 bg-card text-base tracking-[0.4em]"
             />
           )}
         </div>
@@ -99,8 +99,8 @@ function Ingreso({ alEntrar }: { alEntrar: () => void }) {
       {error && <div className="mt-4"><Aviso>{error}</Aviso></div>}
       {paso === 'codigo' && (
         <div className="mt-4 flex gap-x-4">
-          <Button variant="link" className="px-0 text-verde-700" onClick={() => pedir()} disabled={ocupado}>Mandar otro código</Button>
-          <Button variant="link" className="px-0 text-verde-700" onClick={() => setPaso('mail')}>Cambiar el mail</Button>
+          <Button variant="link" className="px-0 text-primary" onClick={() => pedir()} disabled={ocupado}>Mandar otro código</Button>
+          <Button variant="link" className="px-0 text-primary" onClick={() => setPaso('mail')}>Cambiar el mail</Button>
         </div>
       )}
     </Tarjeta>
@@ -124,7 +124,7 @@ function FilaObjeto({ o, elegido, alternar }: { o: ObjetoVista; elegido: boolean
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 font-medium">
             {o.tipoNombre}
-            {o.etiqueta && <span className="rounded-md bg-crema-200 px-2 py-0.5 font-mono text-sm text-verde-800">{o.etiqueta}</span>}
+            {o.etiqueta && <span className="rounded-md bg-secondary px-2 py-0.5 font-mono text-sm text-foreground">{o.etiqueta}</span>}
             <Badge className={cn('border-0', colorObjeto[o.estado])}>{textoObjeto[o.estado]}</Badge>
           </p>
           {o.venceEn && (
@@ -153,7 +153,7 @@ function FilaObjeto({ o, elegido, alternar }: { o: ObjetoVista; elegido: boolean
         </div>
       </div>
       {historial && (
-        <ol className="mt-3 flex flex-col gap-2 border-l-2 border-crema-300 pl-4 text-sm">
+        <ol className="mt-3 flex flex-col gap-2 border-l-2 border-border pl-4 text-sm">
           {o.certificados.map((c) => (
             <li key={c.id}>
               <strong className="font-medium">{c.numero}</strong> · {fecha(c.vigenteDesde)} a {fecha(c.venceEn)} ·{' '}
@@ -191,9 +191,9 @@ function TarjetaTitular({ t, elegidos, alternar, aPagar, alternarPago, recargar 
     }
   }
   return (
-    <section className="rounded-2xl border border-border bg-white p-5 sm:p-6">
+    <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-medium text-verde-800">{t.nombre}</h2>
+        <h2 className="text-lg font-medium text-foreground">{t.nombre}</h2>
         <p className="text-sm text-muted-foreground">{t.cuit ? `CUIT ${t.cuit}` : `DNI ${t.dni}`}</p>
       </header>
       {t.objetos.length === 0 ? (
@@ -207,21 +207,22 @@ function TarjetaTitular({ t, elegidos, alternar, aPagar, alternarPago, recargar 
       )}
       {t.misSolicitudes.length > 0 && (
         <div className="mt-5">
-          <h3 className="mb-2 text-sm font-medium text-verde-700">Mis solicitudes</h3>
+          <h3 className="mb-2 text-sm font-medium text-primary">Mis solicitudes</h3>
           <ul className="flex flex-col gap-1.5 text-sm">
             {t.misSolicitudes.map((s) => (
               <li key={s.id} className="flex items-center gap-2">
                 {s.estado === 'aprobada' && !!s.importeCentavos && (
                   <input
                     type="checkbox"
-                    className="size-4 accent-verde-700"
+                    className="size-4 accent-primary"
                     checked={aPagar.has(s.numero)}
                     onChange={() => alternarPago(s.numero)}
                     aria-label={`Pagar la solicitud ${s.numero}`}
                   />
                 )}
-                <Link to={`/pagar/consultores/solicitud?n=${s.numero}`} className="inline-flex items-center gap-1 text-verde-700 hover:underline">
-                  {s.numero} · {s.tipoSolicitud === 'renovacion' ? 'Renovación' : 'Alta'} · {etiquetasEstado[s.estado as keyof typeof etiquetasEstado] ?? s.estado} <ArrowRight className="size-3.5" />
+                <Link to={`/pagar/consultores/solicitud?n=${s.numero}`} className="group inline-flex items-center gap-1 text-primary">
+                  <span className="group-hover:underline">{s.numero} · {s.tipoSolicitud === 'renovacion' ? 'Renovación' : 'Alta'} · {etiquetasEstado[s.estado as keyof typeof etiquetasEstado] ?? s.estado}</span>
+                  <ArrowRight className="size-3.5" />
                 </Link>
                 {s.estado === 'aprobada' && !!s.importeCentavos && <span className="text-muted-foreground">· tasa {pesos(s.importeCentavos)}</span>}
               </li>
@@ -343,7 +344,7 @@ export default function MisCertificados() {
 
           {datos.titulares.length === 0 && (
             <Tarjeta k="vacio">
-              <h2 className="text-lg font-medium text-verde-800">Todavía no tenés certificados vinculados a este mail</h2>
+              <h2 className="text-lg font-medium text-foreground">Todavía no tenés certificados vinculados a este mail</h2>
               <p className="mt-1 text-muted-foreground">
                 Cuando los técnicos aprueban una solicitud, ese mail queda vinculado al titular y sus certificados aparecen acá.
               </p>
@@ -357,12 +358,13 @@ export default function MisCertificados() {
 
           {datos.solicitudesSinTitular.length > 0 && (
             <section className="rounded-2xl border border-dashed border-border p-5">
-              <h2 className="font-medium text-verde-800">Solicitudes en trámite</h2>
+              <h2 className="font-medium text-foreground">Solicitudes en trámite</h2>
               <ul className="mt-3 flex flex-col gap-1.5 text-sm">
                 {datos.solicitudesSinTitular.map((s) => (
                   <li key={s.id}>
-                    <Link to={`/pagar/consultores/solicitud?n=${s.numero}`} className="inline-flex items-center gap-1 text-verde-700 hover:underline">
-                      {s.numero} · {etiquetasEstado[s.estado as keyof typeof etiquetasEstado] ?? s.estado} <ArrowRight className="size-3.5" />
+                    <Link to={`/pagar/consultores/solicitud?n=${s.numero}`} className="group inline-flex items-center gap-1 text-primary">
+                      <span className="group-hover:underline">{s.numero} · {etiquetasEstado[s.estado as keyof typeof etiquetasEstado] ?? s.estado}</span>
+                      <ArrowRight className="size-3.5" />
                     </Link>
                   </li>
                 ))}
@@ -374,15 +376,15 @@ export default function MisCertificados() {
 
           <div className="sticky bottom-4 z-10 flex flex-col gap-2 empty:hidden">
           {solicitudesAPagar.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-verde-500 bg-white p-4 shadow-lg">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary bg-card p-4 shadow-lg">
               <p className="text-sm">
-                <strong>{solicitudesAPagar.length}</strong> {solicitudesAPagar.length === 1 ? 'solicitud elegida' : 'solicitudes elegidas'} para pagar. Total: <strong className="text-verde-700">{pesos(totalAPagar)}</strong> (las tasas se suman en un solo pago).
+                <strong>{solicitudesAPagar.length}</strong> {solicitudesAPagar.length === 1 ? 'solicitud elegida' : 'solicitudes elegidas'} para pagar. Total: <strong className="text-primary">{pesos(totalAPagar)}</strong> (las tasas se suman en un solo pago).
               </p>
               <BotonPagar iniciar={(reintentar) => persona.pagar(solicitudesAPagar.map((s) => s.numero), reintentar)} texto="Pagar lo elegido" />
             </div>
           )}
           {elegidos.size > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-verde-500 bg-white p-4 shadow-lg">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary bg-card p-4 shadow-lg">
               <p className="text-sm">
                 <strong>{elegidos.size}</strong> {elegidos.size === 1 ? 'certificado elegido' : 'certificados elegidos'}. La tasa se paga al aprobarse; los importes se suman.
               </p>

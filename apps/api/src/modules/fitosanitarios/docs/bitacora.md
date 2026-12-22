@@ -54,3 +54,14 @@ vigencia de 12 meses exactos, avisos a representantes activos, guardas de produc
 - `consultarEstado` en el contrato de pagos (documentado como pendiente).
 - Categoría distinta: home "Registros y certificados" vs `pagos.categorias` "Fitosanitarios".
 - Aviso en el panel de técnicos si el DNI/CUIT de un alta ya tiene titular (con N representantes) antes de aprobar.
+
+## Formularios definitivos (2026-12-21)
+Documentación del área (transporte, expendedores, asesores, prestadores con drones). Migración `0024_fito_formularios.sql`.
+- 4 trámites; una solicitud emite **un certificado por actividad tildada o por vehículo** y la tasa se suma ($100.000 c/u, provisorio).
+- Listas (vehículos, drones, operarios) como claves planas `lista.id.campo`; `expandirRequisitos` (shared) y `pagos.fito_faltantes` (SQL) aplican la misma regla.
+- Decidido: prestadores piden la suma de las dos listas de documentos; drones solo si usa; formulación y fabricación incluidas;
+  curso de operario opcional; registro de cada aplicación queda afuera.
+- **Falta:** fecha límite del curso (`alMenosUno.desde`, null); acreditar el curso o dar de alta/baja drones **después** de emitido
+  (hoy solo al renovar); los certificados emitidos antes de cargar la fecha no vencen solos.
+
+- Cancelar solicitud (`0025`, estado `cancelada`): solo sin pagar y sin un pago iniciado; no figura en "Mis certificados" y, si nunca se envió, tampoco en el panel.

@@ -1,8 +1,10 @@
-# Despliegue en el dominio de ecodatos, bajo /pagos/ (ver docs/despliegue-docker.md):
+# Despliegue bajo /pagos/: en la VM propia (docs/despliegue-vm.md) o, el esquema viejo, en el dominio de ecodatos (docs/despliegue-docker.md):
 #   docker compose up -d --build
 # Con el .env del servidor trae COMPOSE_FILE=docker-compose.yml:docker-compose.prueba.yml:docker-compose.ecodatos.yml
 # (mismo mecanismo que la wiki). Este archivo solo no publica ningún puerto: la entrada es el nginx de ecodatos.
-# La base y el Storage son los de Ecodatos (Supabase self-hosted): el servidor tiene que llegar a DATABASE_URL.
+# La base es un Postgres PROPIO en este mismo compose (servicio `db`, volumen `pagos_pgdata`). Al levantar, el servicio `migrate`
+# aplica las migraciones pendientes antes de que arranque la API. Login y Storage siguen siendo los de Ecodatos (Supabase), por API.
+# Variables obligatorias en el .env: POSTGRES_PASSWORD (superusuario, solo para migrar) y BOTONERA_DB_PASSWORD (rol de la API).
 name: pagos-ecodatos
 
 # Tope de los registros de cada contenedor (3 archivos de 10 MB): no llenan el disco del servidor.
@@ -13,6 +15,42 @@ x-registros: &registros
     max-file: "3"
 
 services:
+  db:
+    logging: *registros
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en el .env}
+      POSTGRES_DB: pagos
+    volumes:
+      - pagos_pgdata:/var/lib/postgresql/data
+    # Solo accesible desde la propia VM (psql, pg_dump); los contenedores llegan por la red interna.
+    ports:
+      - "127.0.0.1:${PUERTO_DB:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pagos"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Corre una vez por arranque: prepara la base y aplica las migraciones que falten (el runner no repite las hechas).
+  migrate:
+    logging: *registros
+    build:
+      context: .
+      target: api
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      BASE_PROPIA: "1"
+      MIGRATIONS_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/pagos
+      BOTONERA_DB_PASSWORD: ${BOTONERA_DB_PASSWORD:?Falta BOTONERA_DB_PASSWORD en el .env}
+    command: ["/app/node_modules/.bin/tsx", "scripts/migrate.ts"]
+
   api:
     logging: *registros
     build:
@@ -20,10 +58,14 @@ services:
       target: api
     restart: unless-stopped
     env_file: .env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     environment:
       NODE_ENV: production
+      DATABASE_URL: postgresql://botonera:${BOTONERA_DB_PASSWORD}@db:5432/pagos
       PORT: "3001"
-      # Cadena de proxies delante de la API: HAProxy -> nginx de ecodatos -> nginx de pagos. Verificar en el server.
+      # Proxies delante de la API (VM propia: pfSense/HAProxy -> nginx de pagos). Verificar en el server.
       TRUST_PROXY: ${TRUST_PROXY:-2}
       PORTAL_URL: ${PORTAL_URL:-}
       SSO_ISSUER: ${SSO_ISSUER:-}
@@ -51,3 +93,6 @@ services:
     depends_on:
       api:
         condition: service_healthy
+
+volumes:
+  pagos_pgdata:

@@ -28,11 +28,15 @@ export default function Modulos() {
   }, [cargar]);
 
   async function cambiar(m: ModuloSistema) {
-    if (m.activo && !(await confirmar({
+    if (!(await confirmar(m.activo ? {
       titulo: `¿Apagar «${m.nombre}»?`,
       texto: 'Deja de verse en la página pública y la gente ya no podrá entrar ni escribiendo la dirección. Las solicitudes y certificados existentes no se tocan.',
       boton: 'Apagar',
       icono: 'warning',
+    } : {
+      titulo: `¿Encender «${m.nombre}»?`,
+      texto: 'Vuelve a verse en la página pública y la gente podrá iniciar trámites.',
+      boton: 'Encender',
     }))) return;
     setGuardando(m.slug);
     setError('');
@@ -47,14 +51,14 @@ export default function Modulos() {
 
   return (
     <div>
-      <h1 className="text-2xl font-medium text-verde-800">Módulos</h1>
+      <h1 className="text-2xl font-medium text-foreground">Módulos</h1>
       <p className="mt-1 mb-6 text-sm text-muted-foreground">
         Lo que se apaga desaparece de la página pública y no se puede abrir escribiendo la dirección. Los técnicos de cada área siguen pudiendo terminar lo que tienen en curso. Cada cambio queda en la auditoría.
       </p>
       {error && <p role="alert" className="mb-4 rounded-lg bg-destructive/8 px-4 py-3 text-sm text-destructive">{error}</p>}
       {!modulos && !error && <Cargando />}
       {modulos && (
-        <ul className="divide-y divide-border rounded-2xl border border-border bg-white">
+        <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
           {modulos.map((m) => (
             <li key={m.slug} className="flex items-center justify-between gap-4 px-5 py-4">
               <div className="min-w-0">
@@ -62,7 +66,7 @@ export default function Modulos() {
                 <div className="text-xs text-muted-foreground">{m.categoria} · /pagar/{m.slug}</div>
               </div>
               <div className="flex shrink-0 items-center gap-3">
-                <span className={`text-sm ${m.activo ? 'font-medium text-verde-700' : 'text-muted-foreground'}`}>{m.activo ? 'Encendido' : 'Apagado'}</span>
+                <span className={`text-sm ${m.activo ? 'font-medium text-primary' : 'text-muted-foreground'}`}>{m.activo ? 'Encendido' : 'Apagado'}</span>
                 <button
                   type="button"
                   role="switch"
@@ -70,9 +74,9 @@ export default function Modulos() {
                   aria-label={`${m.activo ? 'Apagar' : 'Encender'} ${m.nombre}`}
                   disabled={guardando === m.slug}
                   onClick={() => cambiar(m)}
-                  className={`relative h-6 w-11 rounded-full transition-colors disabled:opacity-60 ${m.activo ? 'bg-verde-600' : 'bg-muted-foreground/40'}`}
+                  className={`relative h-6 w-11 rounded-full transition-colors disabled:opacity-60 ${m.activo ? 'bg-primary' : 'bg-muted-foreground/40'}`}
                 >
-                  <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-white transition-transform ${m.activo ? 'translate-x-5' : ''}`} />
+                  <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-card transition-transform ${m.activo ? 'translate-x-5' : ''}`} />
                 </button>
               </div>
             </li>

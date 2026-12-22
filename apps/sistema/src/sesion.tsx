@@ -123,12 +123,12 @@ export function RequiereSesion({ children }: { children: ReactNode }) {
   if (estado.tipo === 'error') return <p className="p-8 text-center text-destructive">No se pudo validar tu ingreso: {estado.mensaje}</p>;
   if (estado.tipo === 'sin-permiso') {
     return (
-      <div className="mx-auto mt-24 max-w-md rounded-2xl border border-border bg-white p-8 text-center">
-        <h1 className="text-xl font-medium text-verde-800">No tenés acceso a esta sección</h1>
+      <div className="mx-auto mt-24 max-w-md rounded-2xl border border-border bg-card p-8 text-center">
+        <h1 className="text-xl font-medium text-foreground">No tenés acceso a esta sección</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {estado.email ? `${estado.email} no es ` : 'Tu usuario no es '}administrador del sistema en Ecodatos. Esta sección es solo para el equipo técnico.
         </p>
-        <button type="button" onClick={salir} className="mt-5 font-medium text-rosa-600 hover:underline">Salir</button>
+        <button type="button" onClick={salir} className="mt-5 font-medium text-primary hover:underline">Salir</button>
       </div>
     );
   }

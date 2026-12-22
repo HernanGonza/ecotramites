@@ -7,12 +7,12 @@ export const RUTA = '/reservas/panel';
 
 const tonos: Record<EstadoSolicitud, string> = {
   borrador: 'bg-muted text-muted-foreground',
-  enviada: 'bg-sage-200 text-verde-800',
+  enviada: 'bg-secondary text-foreground',
   en_revision: 'bg-aviso/12 text-aviso',
-  observada: 'bg-rosa-600/10 text-rosa-600',
+  observada: 'bg-accent text-primary',
   aprobada: 'bg-ok/12 text-ok',
   pagada: 'bg-ok/12 text-ok',
-  emitida: 'bg-verde-600 text-white',
+  emitida: 'bg-primary text-white',
   rechazada: 'bg-destructive/10 text-destructive',
   vencida: 'bg-muted text-muted-foreground',
 };

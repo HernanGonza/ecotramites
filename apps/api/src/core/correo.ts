@@ -147,17 +147,20 @@ export function plantilla(opciones: {
   const { para, asunto, titulo, parrafos, boton, pie } = opciones;
   const piePorDefecto = 'Ministerio de Ecología y Recursos Naturales Renovables · Misiones';
   const texto = [titulo, '', ...parrafos.flatMap((p) => [p, '']), ...(boton ? [`${boton.texto}: ${boton.url}`, ''] : []), pie ?? piePorDefecto].join('\n');
-  const html = `<!doctype html><html lang="es"><body style="margin:0;background:#faf4eb;font-family:Arial,Helvetica,sans-serif;color:#21130d">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf4eb;padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e4dac6;border-radius:16px;overflow:hidden">
-<tr><td style="background:#3e6c51;padding:20px 28px;color:#ffffff;font-size:13px;letter-spacing:.12em;text-transform:uppercase">Ecología Misiones</td></tr>
-<tr><td style="padding:28px">
-<h1 style="margin:0 0 16px;font-size:22px;font-weight:600;color:#2f5540">${escapar(titulo)}</h1>
-${parrafos.map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.5">${escapar(p)}</p>`).join('\n')}
-${boton ? `<p style="margin:24px 0"><a href="${escapar(boton.url)}" style="display:inline-block;background:#3e6c51;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:600">${escapar(boton.texto)}</a></p>
-<p style="margin:0;font-size:12px;color:#6b6152">Si el botón no funciona, copiá este enlace en el navegador:<br>${escapar(boton.url)}</p>` : ''}
+  // Mismos colores y formas que la librería de componentes ECO (packages/marca): fondo beige, tarjeta blanca de esquinas
+  // redondeadas, botón en píldora verde y pie verde oscuro. Los clientes de mail no cargan la tipografía Oak Sans ni SVG:
+  // se usa una fuente del sistema y la flor va como texto.
+  const html = `<!doctype html><html lang="es"><body style="margin:0;background:#f5f3ef;font-family:'Oak Sans',Arial,Helvetica,sans-serif;color:#1c2a22">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f3ef;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td style="padding:0 4px 14px;font-size:24px;font-weight:700;letter-spacing:-0.02em;color:#1c2a22"><span style="color:#c9346c">&#10047;</span>&nbsp;<span style="color:#3e6c51">ECO</span>trámites</td></tr>
+<tr><td style="background:#ffffff;border:1px solid #cfd3c8;border-radius:26px;padding:30px 28px">
+<h1 style="margin:0 0 16px;font-size:22px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;color:#1c2a22">${escapar(titulo)}</h1>
+${parrafos.map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#1c2a22">${escapar(p)}</p>`).join('\n')}
+${boton ? `<p style="margin:26px 0"><a href="${escapar(boton.url)}" style="display:inline-block;background:#3e6c51;color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:999px;font-weight:600;font-size:15px">${escapar(boton.texto)}</a></p>
+<p style="margin:0;font-size:12px;line-height:1.5;color:#5d6a62">Si el botón no funciona, copiá este enlace en el navegador:<br><span style="word-break:break-all">${escapar(boton.url)}</span></p>` : ''}
 </td></tr>
-<tr><td style="border-top:1px solid #e4dac6;padding:16px 28px;font-size:12px;color:#6b6152">${escapar(pie ?? piePorDefecto)}</td></tr>
+<tr><td style="padding:14px 4px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#1f3329;border-radius:18px"><tr><td style="padding:16px 22px;font-size:12px;line-height:1.5;color:#e6ebe0">${escapar(pie ?? piePorDefecto)}</td></tr></table></td></tr>
 </table></td></tr></table></body></html>`;
   return { para, asunto, texto, html };
 }

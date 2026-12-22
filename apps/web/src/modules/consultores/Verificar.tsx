@@ -3,7 +3,7 @@
 import Cargando from '@botonera/marca/Cargando';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { CircleCheck, CircleX, Clock, Loader2 } from 'lucide-react';
+import { CircleCheck, CircleX, Clock, Loader2 } from '@botonera/marca/iconos';
 import { cn } from '@/lib/utils';
 import Marco from '../../components/Marco';
 import { ErrorApi, fecha, verificar } from './api';
@@ -32,7 +32,7 @@ export default function Verificar() {
     <Marco>
       <main className="mx-auto max-w-xl px-4 py-10 sm:px-6">
         <Kicker>Verificación de certificado</Kicker>
-        <h1 className="mt-2 mb-6 text-3xl font-medium tracking-tight text-verde-800">Registro de consultores</h1>
+        <h1 className="mt-2 mb-6 text-3xl font-medium tracking-tight text-foreground">Registro de consultores</h1>
         {!v && !error && <Cargando />}
         {error && (
           <div role="alert" className="rounded-2xl bg-destructive/8 p-5 text-destructive">
@@ -41,7 +41,7 @@ export default function Verificar() {
           </div>
         )}
         {v && e && (
-          <div className="rounded-2xl border border-border bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
             <p className={cn('flex items-center gap-3 rounded-xl px-4 py-3 text-lg font-medium', e.clase)}>
               <e.icono className="size-6" /> {e.titulo}
             </p>

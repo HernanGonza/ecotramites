@@ -6,14 +6,15 @@ export const RUTA = '/fitosanitarios/panel';
 
 const tonos: Record<EstadoSolicitud, string> = {
   borrador: 'bg-muted text-muted-foreground',
-  enviada: 'bg-sage-200 text-verde-800',
+  enviada: 'bg-secondary text-foreground',
   en_revision: 'bg-aviso/12 text-aviso',
-  observada: 'bg-rosa-600/10 text-rosa-600',
+  observada: 'bg-accent text-primary',
   aprobada: 'bg-ok/12 text-ok',
   pagada: 'bg-ok/12 text-ok',
-  emitida: 'bg-verde-600 text-white',
+  emitida: 'bg-primary text-white',
   rechazada: 'bg-destructive/10 text-destructive',
   vencida: 'bg-muted text-muted-foreground',
+  cancelada: 'bg-muted text-muted-foreground',
 };
 
 /** En el panel, "enviada" es lo que espera a un técnico. */
@@ -21,6 +22,31 @@ const etiquetasPanel: Partial<Record<EstadoSolicitud, string>> = {
   enviada: 'Pendiente',
   aprobada: 'Aprobada',
 };
+
+/** Tipos de certificado y su color de etiqueta (todos salen de la paleta de la marca). */
+export const TIPOS_CERTIFICADO = [
+  { slug: 'expendedores', nombre: 'Expendedores', clase: 'bg-[color-mix(in_srgb,var(--primary)_14%,white)] text-primary' },
+  { slug: 'transporte', nombre: 'Transporte', clase: 'bg-[color-mix(in_srgb,var(--oliva)_18%,white)] text-[var(--oliva)]' },
+  { slug: 'asesores', nombre: 'Asesores técnicos', clase: 'bg-[color-mix(in_srgb,var(--rosa)_30%,white)] text-[var(--rosa-fuerte)]' },
+  { slug: 'prestadores', nombre: 'Prestadores', clase: 'bg-[color-mix(in_srgb,var(--warning)_16%,white)] text-warning' },
+] as const;
+
+const etiquetaBase = 'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap';
+
+export function EtiquetaTipo({ slug, nombre }: { slug: string; nombre: string }) {
+  const t = TIPOS_CERTIFICADO.find((x) => x.slug === slug);
+  return <span className={cn(etiquetaBase, t?.clase ?? 'bg-secondary text-secondary-foreground')}>{nombre}</span>;
+}
+
+/** Primera vez no lleva etiqueta: es lo común. Renovación y modificación se distinguen de un vistazo. */
+export function EtiquetaClase({ clase }: { clase: 'alta' | 'renovacion' | 'modificacion' }) {
+  if (clase === 'alta') return null;
+  return (
+    <span className={cn(etiquetaBase, clase === 'renovacion' ? 'bg-secondary text-secondary-foreground' : 'bg-accent text-accent-foreground')}>
+      {clase === 'renovacion' ? 'Renovación' : 'Modificación'}
+    </span>
+  );
+}
 
 export function EstadoBadge({ estado, className }: { estado: EstadoSolicitud; className?: string }) {
   return (

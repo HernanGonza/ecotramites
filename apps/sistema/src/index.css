@@ -62,11 +62,3 @@
     @apply font-sans;
     }
 }
-/* SweetAlert2: la tipografía de la marca y por encima de los diálogos de Radix. */
-.swal2-container {
-    z-index: 100;
-    pointer-events: auto;
-}
-.swal2-popup {
-    font-family: var(--font-sans);
-}

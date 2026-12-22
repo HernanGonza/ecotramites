@@ -30,6 +30,7 @@ COPY package.json ./
 COPY apps/api ./apps/api
 COPY packages ./packages
 COPY db/migrations ./db/migrations
+COPY db/base-propia.sql ./db/base-propia.sql
 # Carpeta del buzón de mails de prueba (volumen): tiene que ser escribible por el usuario node.
 RUN mkdir -p /data/mail && chown node:node /data/mail
 USER node

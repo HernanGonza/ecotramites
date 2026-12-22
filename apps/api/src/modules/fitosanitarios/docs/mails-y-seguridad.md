@@ -20,7 +20,7 @@ y encontrar agujeros, así que además de lo que se hace explica **por qué** y 
 > - `apps/api/src/modules/fitosanitarios/publico.ts`: flujos de la persona (cookie, origen, iniciar, continuar, recuperar, canjear, solicitud).
 > - `apps/api/src/modules/fitosanitarios/panel.ts`: avisos de los técnicos (aprobar, observar, rechazar).
 > - `apps/web/src/modules/fitosanitarios/`: pantallas (`index.tsx` inicio y recuperar, `Solicitud.tsx` solicitud y canje del enlace, `api.ts` cliente).
-> - **Actualización:** además de la sesión por solicitud descripta acá, existe la **sesión de persona** (mail + código) para "Mis certificados" y la cabecera `X-Solicitud`; ver `titulares-y-certificados.md`, sección 11. Los pedidos de código tienen el propósito nuevo `fitosanitarios:persona`.
+> - **Actualización:** además de la sesión por solicitud descripta acá, existe la **sesión de persona** (mail + código) para "Mis certificados". La sesión de solicitud abierta **con un código** (iniciar o continuar) también vale como sesión de persona; la de un enlace no, salvo que ese navegador ya hubiera verificado el mismo mail y la cabecera `X-Solicitud`; ver `titulares-y-certificados.md`, sección 11. Los pedidos de código tienen el propósito nuevo `fitosanitarios:persona`.
 > - Migración: `db/migrations/0009_enlaces_y_sesiones.sql` (tablas `pagos.fito_enlaces` y `pagos.fito_sesiones`).
 
 ---

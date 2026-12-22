@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CreditCard, Loader2 } from 'lucide-react';
+import { confirmar } from '@/lib/alertas';
+import { CreditCard, Loader2 } from '@botonera/marca/iconos';
 import { Button } from '@/components/ui/button';
 import { enviarFormulario, type FormularioPago } from '../lib/enviar-formulario';
 
@@ -21,6 +22,11 @@ export default function BotonPagar({ iniciar, texto = 'Pagar la tasa' }: { inici
   }, []);
 
   async function pagar(reintentar = false) {
+    if (!(await confirmar({
+      titulo: reintentar ? '¿Iniciar otro pago?' : '¿Ir a pagar?',
+      texto: reintentar ? 'Hacelo solo si no completaste el anterior, para no pagar dos veces.' : 'Te llevamos a la página de pago del banco (Click de Pago).',
+      boton: 'Sí, continuar',
+    }))) return;
     setYendo(true);
     setError('');
     try {

@@ -17,7 +17,7 @@ export default function IngresoPortal({ formas }: { formas: Formas | null }) {
   return (
     <a
       href={`${formas.portalUrl.replace(/\/+$/, '')}/?volver=ecotramites`}
-      className="mt-6 flex h-12 w-full items-center justify-center rounded-full bg-verde-600 text-sm font-medium text-white hover:bg-verde-700 focus-visible:ring-3 focus-visible:ring-rosa-600/35 focus-visible:outline-none"
+      className="mt-6 flex h-12 w-full items-center justify-center rounded-full bg-primary text-sm font-medium text-white hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-primary/35 focus-visible:outline-none"
     >
       Ingresar con ECOportal
     </a>

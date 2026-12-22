@@ -40,7 +40,7 @@ export function BadgePendientes({ n, className = '' }: { n: number | undefined; 
   if (!n) return null;
   return (
     <span
-      className={`inline-flex min-w-5 items-center justify-center rounded-full bg-rosa-600 px-1.5 text-xs leading-5 font-semibold text-white tabular-nums ${className}`}
+      className={`inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs leading-5 font-semibold text-white tabular-nums ${className}`}
       aria-label={`${n} ${n === 1 ? 'solicitud nueva' : 'solicitudes nuevas'}`}
     >
       {n > 99 ? '99+' : n}

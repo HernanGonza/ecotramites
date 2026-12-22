@@ -1,4 +1,6 @@
 # Despliegue en el dominio de ecodatos (`/pagos/...`)
+> **Desde diciembre de 2026 el despliegue definitivo es la VM propia: ver `docs/despliegue-vm.md`.** Este documento queda para el modo prueba, la bandeja de mails, la limpieza de datos y el diagnóstico de `TRUST_PROXY`.
+
 
 Reconvertido el 2026-11-12: en vez de colgar de la IP, todo cuelga del dominio `https://ecodatos.ecologia.misiones.gob.ar`
 detrás del nginx de ecodatos, igual que la wiki (`/wiki/`) y Vaultwarden (`/claves/`).
@@ -32,7 +34,7 @@ typecheck de la API, y en local el circuito aprobada → pago simulado → certi
 1. Clonar el repo y crear `.env` a partir de `.env.ecodatos.example` (DB, Supabase, `VERIFICACION_SECRETO`, etc.).
    Para una instalación **de prueba**, agregar `docker-compose.prueba.yml` a `COMPOSE_FILE` y definir `MAIL_PANEL_CLAVE`
    (sin ella la bandeja responde 403). Nunca en `ecotramites.ecologia.misiones.gob.ar`: la API no arranca.
-2. Migraciones: `select count(*) from pagos._migraciones;` debe dar 23 (ver `docs/lunes.md`). Si falta alguna la API no arranca.
+2. Migraciones: `select count(*) from pagos._migraciones;` debe dar 25 (ver `docs/lunes.md`). Si falta alguna la API no arranca.
 3. `docker compose up -d --build`
 4. Pegar `docker/ecodatos-nginx-pagos.conf` dentro del `server { }` de `ecodatos/infra/nginx/nginx.conf` (junto a wiki y claves)
    y recargar: `docker exec app-formularios-nginx nginx -t && docker exec app-formularios-nginx nginx -s reload`.

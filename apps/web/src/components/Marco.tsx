@@ -3,46 +3,39 @@ import { Link } from 'react-router-dom';
 import AvisoPublico from './AvisoPublico';
 import AvisoCookies from './AvisoCookies';
 import AvisoSesion from './AvisoSesion';
-import logo from '@botonera/marca/logos/ecologia-misiones-horizontal.svg';
-import logoBlanco from '@botonera/marca/logos/ecologia-misiones-horizontal-blanco.svg';
+import Logo from '@botonera/marca/Logo';
+import Pie from '@botonera/marca/Pie';
 
 /** Encabezado y pie comunes a la botonera y a todos los trámites. */
 export default function Marco({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-svh flex-col bg-crema font-marca text-foreground">
+    <div className="flex min-h-svh flex-col bg-background font-marca text-foreground">
       <AvisoPublico />
       <AvisoCookies />
-      <header className="border-b border-border bg-white print:hidden">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link to="/" aria-label="Inicio: pagos y trámites">
-            <img src={logo} alt="Ecología Misiones" className="h-11 w-auto sm:h-12" />
-          </Link>
-          <span className="text-right text-sm leading-tight text-muted-foreground">
-            Pagos y trámites
-            <span className="hidden sm:block">Ministerio de Ecología y RNR</span>
-          </span>
-        </div>
+      <header className="eco-cabecera print:hidden">
+        <Link to="/" aria-label="Inicio: pagos y trámites">
+          <Logo />
+        </Link>
+        <span className="text-right text-sm leading-tight text-muted-foreground">
+          Pagos y trámites
+          <span className="hidden sm:block">Ministerio de Ecología y RNR</span>
+        </span>
       </header>
 
       <div className="flex-1">{children}</div>
       <AvisoSesion />
 
-      <footer className="bg-verde-800 text-white/80 print:hidden">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <img src={logoBlanco} alt="Ecología Misiones" className="h-10 w-auto self-start" />
-          <div className="text-sm sm:text-right">
-            <div>Ministerio de Ecología y Recursos Naturales Renovables · Misiones</div>
-            <a href="https://ecologia.misiones.gob.ar" className="text-rosa-300 hover:underline">
-              ecologia.misiones.gob.ar
-            </a>
-            <div>
-              <Link to="/cookies" className="text-white/80 underline underline-offset-2 hover:text-white">
-                Cookies y sesión
-              </Link>
-            </div>
-          </div>
-        </div>
-      </footer>
+      <Pie>
+        <p>
+          <a href="https://ecologia.misiones.gob.ar" className="underline underline-offset-2" style={{ color: 'var(--rosa)' }}>
+            ecologia.misiones.gob.ar
+          </a>
+          {' · '}
+          <Link to="/cookies" className="underline underline-offset-2" style={{ color: '#fff' }}>
+            Cookies y sesión
+          </Link>
+        </p>
+      </Pie>
     </div>
   );
 }

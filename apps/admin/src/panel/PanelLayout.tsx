@@ -1,9 +1,10 @@
 import { createContext, useContext, useState, type CSSProperties } from 'react';
+import { confirmar } from './alertas';
 import { inicioEcotramites } from './ingreso';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { LogOut } from 'lucide-react';
+import { LogOut } from '@botonera/marca/iconos';
 import florLapacho from '@botonera/marca/logos/flor-lapacho.svg';
-import logoEcologia from '@botonera/marca/logos/ecologia-misiones-horizontal.svg';
+import Logo from '@botonera/marca/Logo';
 import type { PeriodoAdmin } from '@botonera/shared';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -41,8 +42,8 @@ export const usePeriodo = () => useContext(PeriodoContext);
 function Marca() {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-3">
-      <img src={logoEcologia} alt="Ecología Misiones" className="h-12 w-auto self-start" />
-      <span className="w-fit rounded-full bg-verde-600 px-3 py-1 text-xs font-medium tracking-wide text-white">
+      <Logo />
+      <span className="w-fit rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-secondary-foreground">
         Recaudaciones
       </span>
     </div>
@@ -86,6 +87,7 @@ function PieUsuario() {
   const iniciales = nombre.split(/[\s@.]+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
 
   async function salir() {
+    if (!(await confirmar({ titulo: '¿Salir?', texto: 'Para volver deberá ingresar nuevamente.', boton: 'Salir' }))) return;
     await cerrarSesion();
     navigate('/login', { replace: true });
   }
@@ -93,7 +95,7 @@ function PieUsuario() {
   return (
     <>
       <div className="border-t" />
-      <a href={inicioEcotramites} className="text-sm text-verde-700 hover:underline">← Inicio de ECOtrámites</a>
+      <a href={inicioEcotramites} className="group text-sm text-primary">← <span className="group-hover:underline">Inicio de ECOtrámites</span></a>
       <div className="flex min-w-0 items-center gap-3">
         <Avatar className="size-10 rounded-lg after:rounded-lg">
           <AvatarFallback className="rounded-lg">{iniciales}</AvatarFallback>

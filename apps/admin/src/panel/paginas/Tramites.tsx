@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { confirmar } from '../alertas';
 import type { TarifaVersionAdmin, TramiteAdmin } from '@botonera/shared';
 import { DashboardCard, DetailHeader, DetailTag } from '@/components/watermelon/capitalio-dashboard/components/capitalio/shared';
 import { formatoPesos, useApi } from '../api';
@@ -53,6 +54,7 @@ function CambiarValor({ modulo, concepto, alGuardar }: { modulo: string; concept
   }
   async function guardar(e: FormEvent) {
     e.preventDefault();
+    if (!(await confirmar({ titulo: '¿Cambiar la tarifa?', texto: `El importe pasa a ser $ ${importe} y rige desde el ${desde.split('-').reverse().join('/')}.`, boton: 'Sí, guardar' }))) return;
     setGuardando(true);
     setError('');
     try {

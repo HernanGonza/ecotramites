@@ -1,4 +1,4 @@
-import { Award, Bug, Droplets, Factory, Fish, FileText, Leaf, Mountain, Shield, Trees, Truck, UserCheck, type LucideIcon } from 'lucide-react';
+import { Award, Bug, Droplets, Factory, Fish, FileText, Leaf, Mountain, Shield, Trees, Truck, UserCheck, type LucideIcon } from '@botonera/marca/iconos';
 
 const ICONOS: Record<string, LucideIcon> = {
   trees: Trees, leaf: Leaf, 'file-text': FileText, fish: Fish, truck: Truck, factory: Factory,

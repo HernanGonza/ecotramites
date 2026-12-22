@@ -1,5 +1,5 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
-import { Sprout, TreePine, UserCheck, type LucideIcon } from 'lucide-react';
+import { Sprout, TreePine, UserCheck, type LucideIcon } from '@botonera/marca/iconos';
 
 /**
  * Panel de cada módulo. La API decide quién entra a cuál (config.panel del módulo y los

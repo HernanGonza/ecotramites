@@ -1,10 +1,12 @@
 // Pago SIMULADO (demostración): solo existe cuando la API corre con EMISION_SIMULADA=1 y el front se compiló con
 // VITE_PAGO_SIMULADO=1. Hace de checkout de la pasarela para mostrar el circuito completo hasta el certificado.
 import { useState } from 'react';
-import { Download, Loader2, CreditCard } from 'lucide-react';
-import type { SolicitudPublica } from '@botonera/shared';
+import { Download, Loader2, CreditCard } from '@botonera/marca/iconos';
+import type { reservas as r } from '@botonera/shared';
 import { Button } from '@/components/ui/button';
 import { api } from './api';
+
+type SolicitudPublica = r.SolicitudPublica;
 
 export const pagoSimuladoHabilitado = import.meta.env.VITE_PAGO_SIMULADO === '1';
 

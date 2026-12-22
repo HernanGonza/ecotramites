@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, MessageSquareWarning, Search, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MessageSquareWarning, Search, Users } from '@botonera/marca/iconos';
 import type { EstadoSolicitud, SolicitudesPanelResponse } from '@botonera/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ContinuousTabs } from '@/components/watermelon/continuous-tabs';
 import { api } from '../../sesion';
-import { EstadoBadge, RUTA, fecha, hace } from './comunes';
+import { EstadoBadge, EtiquetaClase, EtiquetaTipo, RUTA, TIPOS_CERTIFICADO, fecha, hace } from './comunes';
 
 /** Cada cuánto se vuelve a pedir la lista mientras se la mira. */
 const REFRESCO_MS = 30_000;
@@ -28,8 +28,9 @@ const pestanas: { id: string; label: string; estados?: EstadoSolicitud[] }[] = [
 export default function Lista() {
   const [params, setParams] = useSearchParams();
   const pestana = params.get('estado') ?? 'enviada';
-  // Dos listas con el mismo flujo de revisión: las altas (primera vez) y las renovaciones.
-  const clase = params.get('clase') === 'renovacion' ? 'renovacion' : 'alta';
+  // Tres listas con el mismo flujo de revisión: primera vez, renovaciones y modificaciones (drones / curso).
+  const clase = params.get('clase') === 'renovacion' ? 'renovacion' : params.get('clase') === 'modificacion' ? 'modificacion' : 'alta';
+  const tipo = TIPOS_CERTIFICADO.find((t) => t.slug === params.get('tipo'))?.slug ?? '';
   const q = params.get('q') ?? '';
   const pagina = Math.max(Number(params.get('pagina')) || 1, 1);
   const [busqueda, setBusqueda] = useState(q);
@@ -55,6 +56,7 @@ export default function Lista() {
     const estados = pestanas.find((p) => p.id === pestana)?.estados;
     if (estados) filtro.set('estado', estados.join(','));
     if (q) filtro.set('q', q);
+    if (tipo) filtro.set('tipo', tipo);
     // `silencioso`: los refrescos automáticos no muestran errores de red pasajeros ni vacían la lista.
     const cargar = (silencioso = false) =>
       api<SolicitudesPanelResponse>(`${RUTA}/solicitudes?${filtro}`)
@@ -71,7 +73,7 @@ export default function Lista() {
       clearInterval(intervalo);
       document.removeEventListener('visibilitychange', refrescar);
     };
-  }, [pestana, q, pagina, clase]);
+  }, [pestana, q, pagina, clase, tipo]);
 
   const conteo = (p: (typeof pestanas)[number]) => {
     if (!datos) return undefined;
@@ -84,8 +86,8 @@ export default function Lista() {
     <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <span className="text-xs font-semibold tracking-[0.1em] text-rosa-600 uppercase">Fitosanitarios</span>
-          <h1 className="text-2xl font-medium text-verde-800">{clase === 'renovacion' ? 'Renovaciones de certificado' : 'Solicitudes de certificado'}</h1>
+          <span className="text-xs font-semibold text-primary">Fitosanitarios</span>
+          <h1 className="text-2xl font-medium text-foreground">{clase === 'renovacion' ? 'Renovaciones de certificado' : clase === 'modificacion' ? 'Modificaciones de certificado' : 'Solicitudes de certificado'}</h1>
         </div>
         <Button asChild variant="outline" className="rounded-lg">
           <Link to="titulares"><Users /> Titulares y certificados</Link>
@@ -97,25 +99,25 @@ export default function Lista() {
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder="Número, titular, CUIT o mail"
             aria-label="Buscar solicitudes"
-            className="h-10 bg-white pl-9"
+            className="h-10 bg-card pl-9"
           />
         </div>
       </div>
 
-      <div className="mb-3 inline-flex rounded-lg border border-border bg-white p-0.5 text-sm" role="tablist" aria-label="Tipo de solicitud">
-        {([['alta', 'Primera vez'], ['renovacion', 'Renovaciones']] as const).map(([id, texto]) => (
+      <div className="mb-3 inline-flex rounded-lg border border-border bg-card p-0.5 text-sm" role="tablist" aria-label="Tipo de solicitud">
+        {([['alta', 'Primera vez'], ['renovacion', 'Renovaciones'], ['modificacion', 'Modificaciones']] as const).map(([id, texto]) => (
           <button
             key={id}
             type="button"
             role="tab"
             aria-selected={clase === id}
             onClick={() => cambiar({ clase: id === 'alta' ? null : id, estado: null, pagina: null })}
-            className={`rounded-md px-4 py-1.5 font-medium transition-colors ${clase === id ? 'bg-verde-600 text-white' : 'text-muted-foreground hover:text-foreground'}`}
+            className={`rounded-md px-4 py-1.5 font-medium transition-colors ${clase === id ? 'bg-primary text-white' : 'text-muted-foreground hover:text-foreground'}`}
           >
             {texto}
             {(datos?.pendientesPorClase[id] ?? 0) > 0 && (
               <span
-                className={`ml-2 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums ${clase === id ? 'bg-white text-verde-700' : 'bg-rosa-600 text-white'}`}
+                className={`ml-2 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums ${clase === id ? 'bg-card text-primary' : 'bg-primary text-white'}`}
                 title="Solicitudes nuevas esperando revisión"
                 aria-label={`${datos!.pendientesPorClase[id]} nuevas`}
               >
@@ -126,9 +128,24 @@ export default function Lista() {
         ))}
       </div>
 
+      <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por tipo de certificado">
+        <span className="text-sm text-muted-foreground">Tipo:</span>
+        {[{ slug: '', nombre: 'Todos', clase: '' }, ...TIPOS_CERTIFICADO].map((t) => (
+          <button
+            key={t.slug || 'todos'}
+            type="button"
+            aria-pressed={tipo === t.slug}
+            onClick={() => cambiar({ tipo: t.slug || null, pagina: null })}
+            className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${tipo === t.slug ? 'bg-primary text-white' : `${t.clase || 'bg-secondary text-secondary-foreground'} hover:opacity-80`}`}
+          >
+            {t.nombre}
+          </button>
+        ))}
+      </div>
+
       <div className="mb-4 overflow-x-auto pb-1">
         <ContinuousTabs
-          key={`${clase}-${datos ? 'con-conteo' : 'sin-conteo'}`}
+          key={`${clase}-${tipo}-${datos ? 'con-conteo' : 'sin-conteo'}`}
           size="sm"
           defaultActiveId={pestana}
           onChange={(id) => cambiar({ estado: id === 'enviada' ? null : id, pagina: null })}
@@ -141,23 +158,26 @@ export default function Lista() {
 
       {error && <p className="rounded-xl bg-destructive/8 px-4 py-3 text-sm text-destructive">{error}</p>}
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-white">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card">
         {!datos ? (
           <div className="flex flex-col gap-3 p-4">
             {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-12" />)}
           </div>
         ) : !datos.filas.length ? (
           <p className="px-6 py-14 text-center text-muted-foreground">
-            {q ? 'No hay solicitudes que coincidan con la búsqueda.' : pestana === 'enviada' ? 'No hay solicitudes esperando revisión.' : 'No hay solicitudes en este estado.'}
+            {q || tipo ? 'No hay solicitudes que coincidan con la búsqueda o el filtro.' : pestana === 'enviada' ? 'No hay solicitudes esperando revisión.' : 'No hay solicitudes en este estado.'}
           </p>
         ) : (
           <ul className="divide-y divide-border">
             {datos.filas.map((f) => (
               <li key={f.id}>
-                <Link to={f.id} className="grid gap-x-4 gap-y-1 px-4 py-3.5 transition-colors hover:bg-crema/60 sm:grid-cols-[9rem_1fr_auto] sm:items-center sm:px-6">
+                <Link to={f.id} className="grid gap-x-4 gap-y-1 px-4 py-3.5 transition-colors hover:bg-background/60 sm:grid-cols-[9rem_1fr_auto] sm:items-center sm:px-6">
                   <div className="flex items-center gap-2 sm:block">
                     <div className="text-sm font-medium tabular-nums">{f.numero}</div>
-                    <div className="text-xs text-muted-foreground">{f.tipoNombre}</div>
+                    <div className="mt-0.5 flex flex-wrap gap-1">
+                      <EtiquetaTipo slug={f.tipo} nombre={f.tipoNombre} />
+                      <EtiquetaClase clase={f.tipoSolicitud} />
+                    </div>
                   </div>
                   <div className="min-w-0">
                     <div className="truncate font-medium">{f.titular ?? f.email}</div>
@@ -167,7 +187,7 @@ export default function Lista() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2 sm:justify-end sm:text-right">
                     {f.observacionesAbiertas > 0 && (
-                      <span className="inline-flex items-center gap-1 text-xs text-rosa-600" title="Observaciones sin resolver">
+                      <span className="inline-flex items-center gap-1 text-xs text-primary" title="Observaciones sin resolver">
                         <MessageSquareWarning className="size-3.5" /> {f.observacionesAbiertas}
                       </span>
                     )}

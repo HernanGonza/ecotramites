@@ -1,0 +1,172 @@
+/* Componentes de la librería (plantilla-eco) para todas las apps. Sin @layer: le ganan a las utilidades. */
+/* ECO · Base: tipografía, scroll fino, selección, foco, manito y animaciones de la marca. */
+html { scroll-behavior: smooth; }
+html, body { background: var(--background); color: var(--foreground); font-family: var(--fuente); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+h1, h2, h3, h4 { letter-spacing: -0.02em; line-height: 1.2; }
+h1, h2 { font-weight: 700 !important; }
+
+/* Barra de scroll fina */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent) transparent; -webkit-tap-highlight-color: transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in oklab, var(--foreground) 22%, transparent); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in oklab, var(--foreground) 38%, transparent); }
+
+::selection { background: color-mix(in oklab, var(--rosa) 55%, transparent); }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+
+/* La "manito" en todo lo que se puede accionar */
+button:not(:disabled), [role='button']:not([aria-disabled='true']), [role='tab'], select:not(:disabled), summary, label[for],
+input[type='checkbox']:not(:disabled), input[type='radio']:not(:disabled), input[type='submit']:not(:disabled) { cursor: pointer; }
+
+/* Animaciones de la marca */
+@keyframes eco-respirar { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.05) rotate(3deg); } }
+@keyframes eco-entrada {
+  0% { opacity: 0; scale: 0.5; transform: rotate(-40deg); }
+  55% { opacity: 1; scale: 1.08; transform: rotate(6deg); }
+  78% { scale: 0.98; transform: rotate(-2deg); }
+  100% { opacity: 1; scale: 1; transform: rotate(0deg); }
+}
+@keyframes eco-flotar { 0%, 100% { translate: 0 0; rotate: 0deg; } 50% { translate: 0 -10px; rotate: 4deg; } }
+@keyframes eco-subir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes eco-brillo { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.eco-flor-entrada { filter: drop-shadow(0 25px 25px rgb(0 0 0 / 0.15)); animation: eco-entrada 0.9s cubic-bezier(0.22, 1, 0.36, 1) both, eco-flotar 7s ease-in-out 0.9s infinite; }
+.eco-aparece { animation: eco-subir 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .eco-flor-entrada { animation: none; }
+}
+/* ───────── Logo: flor + nombre del sistema ───────── */
+.eco-logo { display: inline-flex; align-items: center; gap: 0.65rem; line-height: 1; text-decoration: none; }
+.eco-logo img { width: 2.25rem; height: 2.25rem; flex: none; }
+.eco-logo__nombre { font-weight: 700; letter-spacing: -0.02em; font-size: 1.5rem; color: var(--foreground); }
+.eco-logo__nombre b { font-weight: 700; color: var(--primary); }   /* "ECO" en verde */
+.eco-logo--grande img { width: 3rem; height: 3rem; }
+.eco-logo--grande .eco-logo__nombre { font-size: 1.9rem; }
+@media (max-width: 639px) { .eco-logo--compacto .eco-logo__nombre { display: none; } }
+
+/* Cabecera */
+.eco-usuario { display: none; flex-direction: column; align-items: flex-end; line-height: 1.2; }
+.eco-usuario b { font-size: 0.875rem; }
+.eco-usuario small { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted-foreground); }
+@media (min-width: 640px) { .eco-usuario { display: flex; } }
+
+.eco-cabecera { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem 1rem; min-height: 4rem; padding: 0.25rem 1.5rem; border-bottom: 1px solid var(--border); background: color-mix(in oklab, var(--background) 85%, transparent); backdrop-filter: blur(16px); }
+.eco-cabecera__acciones { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+/* ───────── Pie de página con patrón de flores ───────── */
+.eco-pie { position: relative; overflow: hidden; margin-top: 4rem; background: var(--verde-900); color: rgb(255 255 255 / 0.8); }
+.eco-pie__patron { position: absolute; top: 0; bottom: 0; right: 0; width: 66%; background: url('./logos/patron-flores.svg') right center / cover no-repeat; opacity: 0.1; pointer-events: none; }
+.eco-pie__contenido { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; max-width: 90rem; margin: 0 auto; padding: 1.5rem; font-size: 0.875rem; }
+.eco-pie__contenido p { margin: 0; max-width: 42rem; }
+.eco-pie__contenido strong { color: #fff; font-weight: 600; }
+.eco-pie__firma { height: 2.25rem; border-radius: var(--radius-pildora); background: var(--beige); padding: 0.45rem 0.875rem; } /* la firma de Misiones no se recolorea: va sobre placa clara */
+
+/* ───────── Ingreso: panel verde + formulario ───────── */
+.eco-ingreso { display: grid; min-height: 100dvh; background: var(--background); }
+.eco-ingreso__panel { position: relative; isolation: isolate; display: none; overflow: hidden; background: var(--verde-700); color: #fff; padding: 3rem; flex-direction: column; justify-content: space-between; }
+.eco-ingreso__panel::before { content: ''; position: absolute; inset: 0; z-index: -2; background: url('./logos/patron-flores.svg') center / cover; }
+.eco-ingreso__panel::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgb(31 51 41 / 0.85), rgb(31 51 41 / 0.2), transparent); }
+.eco-ingreso__panel img { width: 7rem; height: 7rem; }
+.eco-ingreso__etiqueta { margin: 0 0 0.75rem; font-size: 0.875rem; font-weight: 600; letter-spacing: 0.28em; text-transform: uppercase; color: var(--verde-200); }
+.eco-ingreso__titulo { margin: 0; max-width: 28rem; font-size: 3rem; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; }
+.eco-ingreso__titulo span { color: var(--rosa); }
+.eco-ingreso__texto { margin: 1rem 0 0; max-width: 28rem; line-height: 1.5; color: rgb(255 255 255 / 0.75); }
+.eco-ingreso__columna { position: relative; display: flex; align-items: flex-start; justify-content: center; padding: max(1.5rem, calc(50dvh - 21rem)) 1.25rem 0.75rem; }
+.eco-ingreso__form { width: 100%; max-width: 24rem; display: flex; flex-direction: column; gap: 1rem; }
+.eco-ingreso__form h2 { font-size: 1.875rem; line-height: 2.25rem; }
+.eco-ingreso__sub { margin: -0.5rem 0 0.75rem; font-size: 0.875rem; color: var(--muted-foreground); }
+@media (min-width: 1024px) {
+  .eco-ingreso { height: 100dvh; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); overflow: hidden; }
+  .eco-ingreso__panel { display: flex; }
+  .eco-ingreso__columna { overflow-y: auto; }
+}
+
+/* Versión incrustada (dentro de una página o de la documentación): mismas dos mitades, con altura propia */
+.eco-ingreso--incrustado { height: 34rem; min-height: 0; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); overflow: hidden; border-radius: 1.2rem; }
+.eco-ingreso--incrustado .eco-ingreso__panel { display: flex; padding: 2rem; }
+.eco-ingreso--incrustado .eco-ingreso__panel img { width: 5rem; height: 5rem; }
+.eco-ingreso--incrustado .eco-ingreso__titulo { font-size: 2rem; }
+.eco-ingreso--incrustado .eco-ingreso__columna { overflow-y: auto; padding-top: 3rem; }
+
+.eco-campo { display: flex; flex-direction: column; gap: 0.35rem; }
+.eco-etiqueta { font-size: 0.8rem; font-weight: 600; color: var(--muted-foreground); }
+
+/* Botones: en píldora */
+[data-slot='button'] { border-radius: var(--radius-pildora); font-weight: 600; transition: filter 0.15s, transform 0.15s, background 0.15s, border-color 0.15s; }
+[data-slot='button']:hover:not(:disabled):not([data-variant='link']) { transform: translateY(-1px); }
+[data-slot='button'][data-variant='link'] { border-radius: 4px; }
+
+/* Campos */
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='hidden'], .swal2-input), select, textarea:not(.swal2-textarea) {
+  border-radius: calc(var(--radius) - 0.15rem); border: 1px solid var(--input); background-color: var(--background); color: var(--foreground);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input:not([type='checkbox'], [type='radio']):focus, select:focus, textarea:focus { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 22%, transparent); }
+input::placeholder, textarea::placeholder { color: var(--muted-foreground); }
+input:disabled, select:disabled, textarea:disabled { background-color: var(--muted); opacity: 0.85; cursor: not-allowed; }
+input[aria-invalid='true'] { border-color: var(--destructive); }
+
+/* Casillas y opciones (.eco-check) */
+input[type='checkbox']:not([role='switch']), input[type='radio'] { appearance: none; flex: none; width: 1.15rem; height: 1.15rem; margin: 0; border: 1.5px solid var(--input); background: var(--background); display: inline-grid; place-content: center; transition: background 0.15s, border-color 0.15s; }
+input[type='checkbox']:not([role='switch']) { border-radius: 0.35rem; }
+input[type='radio'] { border-radius: 50%; }
+input[type='checkbox']:not([role='switch'])::before, input[type='radio']::before { content: ''; width: 0.55rem; height: 0.55rem; transform: scale(0); transition: transform 0.12s; background: var(--primary-foreground); }
+input[type='checkbox']:not([role='switch'])::before { clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%); }
+input[type='radio']::before { border-radius: 50%; }
+input[type='checkbox']:not([role='switch']):checked, input[type='radio']:checked { background: var(--primary); border-color: var(--primary); }
+input[type='checkbox']:not([role='switch']):checked::before, input[type='radio']:checked::before { transform: scale(1); }
+
+/* Etiquetas, tablas y ventanas */
+[data-slot='badge'] { border-radius: var(--radius-pildora); font-weight: 600; }
+thead th { background: var(--secondary); color: var(--secondary-foreground); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+tbody tr:hover { background: var(--secondary); }
+[data-slot='dialog-content'] { border-radius: calc(var(--radius) + 0.5rem); box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.35); }
+[data-slot='dropdown-menu-content'] { border-radius: 1rem; box-shadow: var(--sombra-flotante); }
+
+/* Tarjeta que se puede elegir: sube, borde verde y barra amarilla */
+.eco-tarjeta { position: relative; overflow: hidden; border: 1px solid var(--input); border-radius: var(--radius-tarjeta); background: var(--card); transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
+.eco-tarjeta::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--amarillo); transform: scaleX(0); transform-origin: left; transition: transform 0.2s; }
+.eco-tarjeta:hover { border-color: var(--primary); box-shadow: var(--sombra-tarjeta); transform: translateY(-2px); }
+.eco-tarjeta:hover::after, .eco-tarjeta:focus-visible::after { transform: scaleX(1); }
+
+/* Íconos Tabler con las medidas de las utilidades */
+.ti { display: inline-flex; align-items: center; justify-content: center; flex: none; line-height: 1; vertical-align: -0.125em; }
+.ti.size-3 { font-size: 0.75rem; } .ti.size-3\.5 { font-size: 0.875rem; } .ti.size-4 { font-size: 1rem; } .ti.size-5 { font-size: 1.25rem; }
+.ti.size-6 { font-size: 1.5rem; } .ti.size-8 { font-size: 2rem; } .ti.size-10 { font-size: 2.5rem; } .ti.size-12 { font-size: 3rem; }
+[data-slot='button'] .ti, [data-slot='dropdown-menu-item'] .ti { font-size: 1.05rem; }
+
+/* Ingreso: panel verde con patrón + formulario */
+.eco-ingreso { display: grid; min-height: 100dvh; background: var(--background); }
+.eco-ingreso__panel { position: relative; isolation: isolate; display: none; overflow: hidden; background: var(--verde-700); color: #fff; padding: 3rem; flex-direction: column; justify-content: space-between; }
+.eco-ingreso__panel::before { content: ''; position: absolute; inset: 0; z-index: -2; background: url('./logos/patron-flores.svg') center / cover; }
+.eco-ingreso__panel::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgb(31 51 41 / 0.85), rgb(31 51 41 / 0.2), transparent); }
+.eco-ingreso__panel img { width: 7rem; height: 7rem; }
+.eco-ingreso__etiqueta { margin: 0 0 0.75rem; font-size: 0.875rem; font-weight: 600; letter-spacing: 0.28em; text-transform: uppercase; color: var(--verde-200); }
+.eco-ingreso__titulo { margin: 0; max-width: 28rem; font-size: 3rem; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; }
+.eco-ingreso__titulo span { color: var(--rosa); }
+.eco-ingreso__texto { margin: 1rem 0 0; max-width: 28rem; line-height: 1.5; color: rgb(255 255 255 / 0.75); }
+.eco-ingreso__columna { position: relative; display: flex; align-items: flex-start; justify-content: center; padding: max(1.5rem, calc(50dvh - 21rem)) 1.25rem 0.75rem; }
+.eco-ingreso__form { width: 100%; max-width: 24rem; display: flex; flex-direction: column; gap: 1rem; }
+.eco-ingreso__form h2 { font-size: 1.875rem; line-height: 2.25rem; }
+.eco-ingreso__sub { margin: -0.5rem 0 0.75rem; font-size: 0.875rem; color: var(--muted-foreground); }
+@media (min-width: 1024px) {
+  .eco-ingreso { height: 100dvh; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); overflow: hidden; }
+  .eco-ingreso__panel { display: flex; }
+  .eco-ingreso__columna { overflow-y: auto; }
+}
+
+
+/* Pasos (stepper) */
+.eco-pasos { display: flex; list-style: none; max-width: 52rem; margin: 0 auto 2.5rem; padding: 0; counter-reset: paso; }
+.eco-pasos li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; text-align: center; font-size: 0.82rem; font-weight: 600; color: var(--muted-foreground); counter-increment: paso; }
+.eco-pasos li::before { content: counter(paso); width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; background: var(--secondary); color: var(--muted-foreground); border: 2px solid transparent; z-index: 1; }
+.eco-pasos li::after { content: ''; position: absolute; top: 1rem; left: calc(50% + 1.3rem); right: calc(-50% + 1.3rem); height: 2px; background: var(--input); }
+.eco-pasos li:last-child::after { display: none; }
+.eco-pasos li.hecho { color: var(--foreground); }
+.eco-pasos li.hecho::before { content: '✓'; background: var(--primary); color: var(--primary-foreground); }
+.eco-pasos li.hecho::after { background: var(--primary); }
+.eco-pasos li.actual { color: var(--primary); }
+.eco-pasos li.actual::before { background: var(--card); color: var(--primary); border-color: var(--primary); }
+

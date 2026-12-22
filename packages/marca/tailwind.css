@@ -1,5 +1,6 @@
 /* Para apps con Tailwind v4: tokens de marca + utilidades (bg-verde-600, text-rosa-600, font-marca…). */
 @import "./marca.css";
+@import "./componentes.css";
 
 @theme inline {
   --color-verde-900: var(--verde-900);
@@ -20,6 +21,8 @@
   --color-rosa-300: var(--rosa-300);
   --color-ok: var(--ok);
   --color-aviso: var(--aviso);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --font-marca: var(--font-marca);
 }
 

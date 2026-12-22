@@ -4,7 +4,7 @@ import * as React from 'react';
 import { DropdownMenu as DropdownMenuPrime } from 'radix-ui';
 import { AnimatePresence, motion, type Transition, type HTMLMotionProps } from 'motion/react';
 import { cn } from '@/lib/utils';
-import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react';
+import { CheckIcon, ChevronRightIcon, CircleIcon } from '@botonera/marca/iconos';
 
 type DropdownMenuProps = DropdownMenuPrimitiveProps;
 

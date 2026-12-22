@@ -2,7 +2,7 @@
 // que tiene nuestra base (la confirmación la hace el aviso del banco, reconfirmado con el banco).
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CircleAlert, CircleCheck, Clock } from 'lucide-react';
+import { CircleAlert, CircleCheck, Clock } from '@botonera/marca/iconos';
 import { Button } from '@/components/ui/button';
 import Marco from '../components/Marco';
 
@@ -66,10 +66,10 @@ export default function PagoRetorno() {
   return (
     <Marco>
       <main className="mx-auto flex max-w-2xl flex-col items-center px-4 py-16 text-center sm:py-24">
-        <span className="flex size-16 items-center justify-center rounded-full bg-crema-200 text-verde-700">
+        <span className="flex size-16 items-center justify-center rounded-full bg-secondary text-primary">
           <ver.Icono className="size-8" aria-hidden="true" />
         </span>
-        <h1 role="status" className="mt-6 text-3xl leading-tight font-medium tracking-tight text-verde-800 sm:text-4xl">{ver.titulo}</h1>
+        <h1 role="status" className="mt-6 text-3xl leading-tight font-medium tracking-tight text-foreground sm:text-4xl">{ver.titulo}</h1>
         <p className="mt-4 text-muted-foreground">{ver.texto}</p>
         <Button asChild className="mt-8 rounded-lg">
           <Link to="/">Volver al inicio</Link>

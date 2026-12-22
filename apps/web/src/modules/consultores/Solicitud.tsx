@@ -4,7 +4,7 @@ import Cargando from '@botonera/marca/Cargando';
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
-import { AlertTriangle, Check, CircleX, Clock, Eye, FileText, Hourglass, Loader2, Upload } from 'lucide-react';
+import { AlertTriangle, Check, CircleX, Clock, Eye, FileText, Hourglass, Loader2, Upload } from '@botonera/marca/iconos';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FloatingInput } from '@/components/watermelon/floating-input';
@@ -25,15 +25,15 @@ const pasoDeEstado: Record<EstadoSolicitud, number> = {
 };
 
 const colorEstado: Record<EstadoSolicitud, string> = {
-  borrador: 'bg-crema-200 text-verde-800',
-  enviada: 'bg-azul-600/10 text-azul-600',
-  en_revision: 'bg-azul-600/10 text-azul-600',
+  borrador: 'bg-secondary text-foreground',
+  enviada: 'bg-primary/10 text-primary',
+  en_revision: 'bg-primary/10 text-primary',
   observada: 'bg-aviso/12 text-aviso',
   aprobada: 'bg-ok/12 text-ok',
   pagada: 'bg-ok/12 text-ok',
   emitida: 'bg-ok/12 text-ok',
   rechazada: 'bg-destructive/10 text-destructive',
-  vencida: 'bg-crema-300 text-muted-foreground',
+  vencida: 'bg-muted text-muted-foreground',
 };
 
 const tamano = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
@@ -60,7 +60,7 @@ function Campo({ req, valor, error, onChange, observaciones }: {
   observaciones: ObservacionSolicitud[];
 }) {
   const etiqueta = `${req.etiqueta}${req.obligatorio ? '' : ' (opcional)'}`;
-  const clase = cn('h-12 bg-white text-base focus:ring-3 focus:ring-rosa-600/20', (error || observaciones.length > 0) && 'border-aviso');
+  const clase = cn('h-12 bg-card text-base focus:ring-3 focus:ring-primary/20', (error || observaciones.length > 0) && 'border-aviso');
   let control: ReactNode;
   if (req.tipo === 'opcion') {
     control = (
@@ -86,7 +86,7 @@ function Campo({ req, valor, error, onChange, observaciones }: {
         inputMode={req.tipo === 'numero' || req.formato === 'dni-cuit' ? 'numeric' : undefined}
         value={valor}
         onChange={(e) => onChange(e.target.value)}
-        labelClassName="bg-white"
+        labelClassName="bg-card"
         className={clase}
       />
     );
@@ -147,7 +147,7 @@ function Documento({ req, solicitud, onSubido, observaciones }: {
   return (
     <div className={cn('rounded-xl border p-4', observaciones.length ? 'border-aviso/60 bg-aviso/5' : 'border-border')}>
       <div className="flex flex-wrap items-center gap-3">
-        <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg', actual ? 'bg-ok/12 text-ok' : 'bg-crema-200 text-verde-600')}>
+        <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg', actual ? 'bg-ok/12 text-ok' : 'bg-secondary text-primary')}>
           {actual ? <Check className="size-5" /> : <FileText className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">
@@ -272,7 +272,7 @@ function Formulario({ solicitud, setSolicitud }: { solicitud: SolicitudPublica; 
         </div>
       ) : (
         <>
-          <h2 className="text-xl font-medium text-verde-800">{solicitud.tipoSolicitud === 'renovacion' ? 'Revisá los datos de la renovación' : 'Completá los requisitos'}</h2>
+          <h2 className="text-xl font-medium text-foreground">{solicitud.tipoSolicitud === 'renovacion' ? 'Revisá los datos de la renovación' : 'Completá los requisitos'}</h2>
           <p className="mt-1 mb-6 text-muted-foreground">
             {solicitud.tipoSolicitud === 'renovacion'
               ? 'Cargamos lo que ya teníamos. Si no cambió nada y tus documentos siguen vigentes, la renovación se aprueba sola; si cambiás algo, la revisan los técnicos.'
@@ -281,14 +281,14 @@ function Formulario({ solicitud, setSolicitud }: { solicitud: SolicitudPublica; 
         </>
       )}
 
-      <h3 className="mb-3 font-medium text-verde-700">Datos</h3>
+      <h3 className="mb-3 font-medium text-primary">Datos</h3>
       <div className="grid gap-4 sm:grid-cols-2">
         {campos.map((r) => (
           <Campo key={r.clave} req={r} valor={datos[r.clave] ?? ''} error={errores[r.clave]} onChange={(v) => cambiar(r.clave, v)} observaciones={deRequisito(r.clave)} />
         ))}
       </div>
 
-      <h3 className="mt-8 mb-3 font-medium text-verde-700">Documentos</h3>
+      <h3 className="mt-8 mb-3 font-medium text-primary">Documentos</h3>
       <div className="flex flex-col gap-3">
         {documentos.map((r) => (
           <Documento key={r.clave} req={r} solicitud={solicitud} onSubido={setSolicitud} observaciones={deRequisito(r.clave)} />
@@ -324,8 +324,8 @@ function Formulario({ solicitud, setSolicitud }: { solicitud: SolicitudPublica; 
 /** Lo presentado, de solo lectura. */
 function Resumen({ solicitud }: { solicitud: SolicitudPublica }) {
   return (
-    <details className="mt-6 rounded-2xl border border-border bg-white p-5 sm:p-6">
-      <summary className="cursor-pointer font-medium text-verde-800">Lo que presentaste</summary>
+    <details className="mt-6 rounded-2xl border border-border bg-card p-5 sm:p-6">
+      <summary className="cursor-pointer font-medium text-foreground">Lo que presentaste</summary>
       <dl className="mt-4 grid gap-4 sm:grid-cols-2">
         {solicitud.tipo.requisitos.filter((r) => r.tipo !== 'documento').map((r) => (
           <div key={r.clave} className="min-w-0">
@@ -337,9 +337,9 @@ function Resumen({ solicitud }: { solicitud: SolicitudPublica }) {
       <ul className="mt-4 flex flex-col gap-2">
         {solicitud.documentos.map((d) => (
           <li key={d.id}>
-            <a href={api.urlDocumento(d.id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm text-verde-700 hover:underline">
+            <a href={api.urlDocumento(d.id)} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 text-sm text-primary">
               <FileText className="size-4" />
-              {solicitud.tipo.requisitos.find((r) => r.clave === d.requisito)?.etiqueta}: {d.nombre}
+              <span className="group-hover:underline">{solicitud.tipo.requisitos.find((r) => r.clave === d.requisito)?.etiqueta}: {d.nombre}</span>
             </a>
           </li>
         ))}
@@ -350,9 +350,9 @@ function Resumen({ solicitud }: { solicitud: SolicitudPublica }) {
 
 function Historial({ solicitud }: { solicitud: SolicitudPublica }) {
   return (
-    <details className="mt-4 rounded-2xl border border-border bg-white p-5 sm:p-6">
-      <summary className="cursor-pointer font-medium text-verde-800">Historial</summary>
-      <ol className="mt-4 flex flex-col gap-3 border-l-2 border-crema-300 pl-4">
+    <details className="mt-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
+      <summary className="cursor-pointer font-medium text-foreground">Historial</summary>
+      <ol className="mt-4 flex flex-col gap-3 border-l-2 border-border pl-4">
         {solicitud.historial.map((h, i) => (
           <li key={i} className="text-sm">
             <span className="text-muted-foreground">{fechaHora(h.fecha)}</span> · <strong className="font-medium">{etiquetasEstado[h.estado]}</strong>
@@ -369,7 +369,7 @@ function Estado({ icono, tono, titulo, children }: { icono: ReactNode; tono: str
     <div className="flex flex-col items-start gap-4 sm:flex-row">
       <span className={cn('flex size-12 shrink-0 items-center justify-center rounded-full', tono)}>{icono}</span>
       <div>
-        <h2 className="text-xl font-medium text-verde-800">{titulo}</h2>
+        <h2 className="text-xl font-medium text-foreground">{titulo}</h2>
         <div className="mt-1 flex flex-col gap-2 text-muted-foreground">{children}</div>
       </div>
     </div>
@@ -465,7 +465,7 @@ export default function Solicitud() {
         ) : (
           <Tarjeta k={s.estado}>
             {(s.estado === 'enviada' || s.estado === 'en_revision') && (
-              <Estado icono={<Hourglass className="size-6" />} tono="bg-azul-600/10 text-azul-600" titulo={s.estado === 'enviada' ? 'Recibimos tu solicitud' : 'Los técnicos la están revisando'}>
+              <Estado icono={<Hourglass className="size-6" />} tono="bg-primary/10 text-primary" titulo={s.estado === 'enviada' ? 'Recibimos tu solicitud' : 'Los técnicos la están revisando'}>
                 <p>Te avisamos a <strong className="text-foreground">{s.email}</strong> cuando terminen la revisión: si está aprobada, si hay que corregir algo o si no puede aprobarse.</p>
                 {s.enviadaEn && <p className="text-sm">Enviada el {fecha(s.enviadaEn)}.</p>}
               </Estado>
@@ -475,7 +475,7 @@ export default function Solicitud() {
                 <p>Ya podés pagar la tasa para que se emita el certificado.</p>
                 {s.tipo.importeCentavos !== null && (
                   <p className="text-lg text-foreground">
-                    Tasa: <strong className="text-verde-700">{pesos(s.tipo.importeCentavos)}</strong>
+                    Tasa: <strong className="text-primary">{pesos(s.tipo.importeCentavos)}</strong>
                   </p>
                 )}
                 {s.aprobacionVence && <p className="text-sm">La aprobación vale hasta el {fecha(s.aprobacionVence)}.</p>}
@@ -498,7 +498,7 @@ export default function Solicitud() {
               </Estado>
             )}
             {s.estado === 'vencida' && (
-              <Estado icono={<Clock className="size-6" />} tono="bg-crema-200 text-muted-foreground" titulo="La aprobación venció">
+              <Estado icono={<Clock className="size-6" />} tono="bg-secondary text-muted-foreground" titulo="La aprobación venció">
                 <p>Pasó el plazo para pagar sin que se hiciera el pago. Tenés que iniciar una solicitud nueva.</p>
                 <Button asChild variant="outline" className="mt-2 self-start rounded-lg">
                   <Link to="/pagar/consultores">Iniciar una solicitud nueva</Link>
@@ -519,7 +519,7 @@ export default function Solicitud() {
       <Historial solicitud={s} />
       {numeroDeLaUrl ? (
         <p className="mt-6 text-center text-sm">
-          <Link to="/pagar/consultores/mis-certificados" className="text-verde-700 hover:underline">← Volver a mis certificados</Link>
+          <Link to="/pagar/consultores/mis-certificados" className="group text-primary">← <span className="group-hover:underline">Volver a mis certificados</span></Link>
         </p>
       ) : (
         <p className="mt-6 text-center text-xs text-muted-foreground">

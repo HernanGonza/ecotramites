@@ -4,41 +4,46 @@ import Cargando from '@botonera/marca/Cargando';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, ChevronDown, FileText, MailCheck } from 'lucide-react';
+import { ArrowRight, ChevronDown, FileText, MailCheck } from '@botonera/marca/iconos';
 import { etiquetasEstado, type TipoSolicitudPublico } from '@botonera/shared';
 import { Button } from '@/components/ui/button';
 import { FloatingInput } from '@/components/watermelon/floating-input';
 import { cn } from '@/lib/utils';
-import { api, ErrorApi, fechaHora, pesos, type SolicitudExistente } from './api';
+import { api, ErrorApi, fechaHora, pesos, type SolicitudExistente, persona } from './api';
+import { confirmar } from '@/lib/alertas';
 import { Aviso, Kicker, Pagina, Pasos, Tarjeta } from './comunes';
 
 type Paso = 'tipo' | 'mail' | 'codigo' | 'existentes';
 
-const inputClase = 'h-12 bg-white text-base focus:ring-3 focus:ring-rosa-600/20';
+const inputClase = 'h-12 bg-card text-base focus:ring-3 focus:ring-primary/20';
 
 function TarjetaTipo({ tipo, elegir }: { tipo: TipoSolicitudPublico; elegir: () => void }) {
   const [abierto, setAbierto] = useState(false);
-  const documentos = tipo.requisitos.filter((r) => r.tipo === 'documento');
+  // Incluye los que se piden por cada vehículo, dron u operario.
+  const documentos = tipo.requisitos
+    .flatMap((r) => (r.tipo === 'lista' ? (r.campos ?? []).map((c) => ({ ...c, clave: `${r.clave}.${c.clave}`, etiqueta: `Por cada ${r.item?.toLowerCase()}: ${c.etiqueta}` })) : [r]))
+    .filter((r) => r.tipo === 'documento' && !r.soloRenovacion);
   return (
-    <motion.div layout className="flex flex-col rounded-2xl border border-border bg-white p-5 transition-colors hover:border-verde-500">
-      <h3 className="text-lg font-medium text-verde-800">{tipo.nombre}</h3>
-      {tipo.descripcion && <p className="mt-1 text-sm text-muted-foreground">{tipo.descripcion}</p>}
+    <motion.div layout className="row-span-5 grid grid-rows-subgrid gap-0 eco-tarjeta p-4">
+      <h3 className="text-lg font-bold text-foreground">{tipo.nombre}</h3>
+      <p className="mt-1 text-sm text-muted-foreground">{tipo.descripcion}</p>
       <p className="mt-3 text-sm">
         {tipo.importeCentavos !== null ? (
           <>
-            Tasa: <strong className="text-verde-700">{pesos(tipo.importeCentavos)}</strong>
+            Tasa anual: <strong className="text-primary">{pesos(tipo.importeCentavos)}</strong> {tipo.unidad}
           </>
         ) : (
           <span className="text-muted-foreground">La tasa se informa al aprobarse la solicitud.</span>
         )}
       </p>
+      <div className="flex flex-col">
       <button
         type="button"
         onClick={() => setAbierto(!abierto)}
         aria-expanded={abierto}
-        className="mt-3 inline-flex items-center gap-1 self-start text-sm font-medium text-rosa-600 hover:underline"
+        className="group mt-3 inline-flex items-center gap-1 self-start text-sm font-medium text-primary"
       >
-        {documentos.length} documentos para presentar
+        <span className="group-hover:underline">{documentos.length} documentos para presentar</span>
         <ChevronDown className={cn('size-4 transition-transform', abierto && 'rotate-180')} />
       </button>
       <AnimatePresence initial={false}>
@@ -51,7 +56,7 @@ function TarjetaTipo({ tipo, elegir }: { tipo: TipoSolicitudPublico; elegir: () 
           >
             {documentos.map((d) => (
               <li key={d.clave} className="flex items-start gap-2">
-                <FileText className="mt-0.5 size-4 shrink-0 text-verde-600" />
+                <FileText className="mt-0.5 size-4 shrink-0 text-primary" />
                 {d.etiqueta}
                 {!d.obligatorio && <span className="text-muted-foreground">(opcional)</span>}
               </li>
@@ -59,7 +64,8 @@ function TarjetaTipo({ tipo, elegir }: { tipo: TipoSolicitudPublico; elegir: () 
           </motion.ul>
         )}
       </AnimatePresence>
-      <Button className="mt-5 rounded-lg" onClick={elegir}>
+      </div>
+      <Button className="mt-4" onClick={elegir}>
         Iniciar solicitud
       </Button>
     </motion.div>
@@ -86,86 +92,12 @@ function AvisoEnlace() {
         <Aviso>
           <strong className="block font-medium">Tu sesión se cerró</strong>
           La sesión se cierra sola después de unos 30 minutos sin actividad, o a las 4 horas de haber entrado. Lo que ya guardaste sigue ahí.
-          Para continuar, ingresá tu mail acá abajo: te mandamos un código y un enlace nuevo. Pasa lo mismo si el enlace del mail ya se usó o lo reemplazó uno más nuevo.
+          Para continuar, entrá con tu mail acá abajo y elegí tu solicitud. Pasa lo mismo si el enlace del mail ya se usó o lo reemplazó uno más nuevo.
         </Aviso>
       </div>
     );
   }
   return null;
-}
-
-function Recuperar() {
-  const [email, setEmail] = useState('');
-  const [codigo, setCodigo] = useState('');
-  const [paso, setPaso] = useState<'mail' | 'codigo' | 'listo'>('mail');
-  const [ocupado, setOcupado] = useState(false);
-  const [error, setError] = useState('');
-  async function pedir(e?: FormEvent) {
-    e?.preventDefault();
-    setOcupado(true);
-    setError('');
-    try {
-      await api.pedirCodigo(email, 'recuperar');
-      setPaso('codigo');
-    } catch (err) {
-      setError((err as Error).message);
-    }
-    setOcupado(false);
-  }
-  async function enviar(e: FormEvent) {
-    e.preventDefault();
-    setOcupado(true);
-    setError('');
-    try {
-      await api.recuperar(email, codigo.trim());
-      setPaso('listo');
-    } catch (err) {
-      setError((err as Error).message);
-    }
-    setOcupado(false);
-  }
-  return (
-    <section className="mt-10 rounded-2xl border border-dashed border-border p-5 sm:p-6">
-      <h2 className="font-medium text-verde-800">¿Ya iniciaste una solicitud?</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Te mandamos un código para confirmar que el mail es tuyo y, con él, un enlace nuevo a tus solicitudes. Es de un solo uso y reemplaza a los anteriores.
-      </p>
-      {paso === 'listo' ? (
-        <div className="mt-4">
-          <Aviso tono="ok">Si hay solicitudes con ese mail, en unos minutos te llega el enlace nuevo.</Aviso>
-        </div>
-      ) : paso === 'mail' ? (
-        <form className="mt-4 flex flex-col gap-3 sm:flex-row" onSubmit={pedir}>
-          <div className="flex-1">
-            <FloatingInput label="Tu mail" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} labelClassName="bg-crema" className={cn(inputClase, 'bg-transparent')} />
-          </div>
-          <Button type="submit" variant="outline" size="lg" className="h-12 rounded-lg" disabled={ocupado}>
-            Enviar código
-          </Button>
-        </form>
-      ) : (
-        <form className="mt-4 flex flex-col gap-3 sm:flex-row" onSubmit={enviar}>
-          <div className="flex-1">
-            <FloatingInput
-              label={`Código que enviamos a ${email}`}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              required
-              value={codigo}
-              onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))}
-              labelClassName="bg-crema"
-              className={cn(inputClase, 'bg-transparent')}
-            />
-          </div>
-          <Button type="submit" variant="outline" size="lg" className="h-12 rounded-lg" disabled={ocupado || codigo.length !== 6}>
-            Reenviar enlaces
-          </Button>
-        </form>
-      )}
-      {error && <div className="mt-3"><Aviso>{error}</Aviso></div>}
-    </section>
-  );
 }
 
 export default function Fitosanitarios() {
@@ -179,6 +111,35 @@ export default function Fitosanitarios() {
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [existentes, setExistentes] = useState<SolicitudExistente[]>([]);
+  // Mail ya verificado en este navegador: con él no hace falta pedir otro código.
+  const [conocido, setConocido] = useState('');
+
+  useEffect(() => {
+    persona.misTitulares().then((r) => setConocido(r.email), () => setConocido(''));
+  }, []);
+
+  /** Con el mail ya verificado: se pregunta y se pasa directo a la solicitud (o a elegir una en curso). */
+  async function empezarConSesion(t: TipoSolicitudPublico) {
+    if (!(await confirmar({ titulo: `¿Iniciar una solicitud de ${t.nombre}?`, texto: `Se hace con tu mail ${conocido}.`, boton: 'Sí, empezar' }))) return;
+    setTipo(t);
+    setCodigo('');
+    setError('');
+    try {
+      const r = await api.crear(conocido, '', t.slug, false);
+      if ('existentes' in r) {
+        setExistentes(r.existentes);
+        setPaso('existentes');
+        return;
+      }
+      navigate('/pagar/fitosanitarios/solicitud', { replace: true });
+    } catch (err) {
+      // La sesión pudo vencer mientras tanto: se sigue por el camino del código.
+      setConocido('');
+      setEmail(conocido);
+      setError((err as Error).message);
+      setPaso('mail');
+    }
+  }
 
   useEffect(() => {
     api.tipos().then(setTipos, (e: Error) => setErrorTipos(e.message));
@@ -235,6 +196,7 @@ export default function Fitosanitarios() {
 
   return (
     <Pagina
+      volver={paso === 'tipo' ? undefined : () => setPaso(paso === 'mail' || conocido ? 'tipo' : 'mail')}
       titulo="Certificado de fitosanitarios y domisanitarios"
       bajada="Presentá la solicitud en línea. Los técnicos del área la revisan y, cuando la aprueban, te avisamos por mail para que hagas el pago."
     >
@@ -243,16 +205,17 @@ export default function Fitosanitarios() {
       <AnimatePresence mode="wait">
         {paso === 'tipo' && (
           <motion.div key="tipo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <h2 className="mb-1 text-xl font-medium text-verde-800">¿Qué querés habilitar?</h2>
+            <h2 className="mb-1 text-xl font-medium text-foreground">¿Qué querés habilitar?</h2>
             <p className="mb-5 text-muted-foreground">Cada tipo pide sus propios datos y documentos. Tené a mano los archivos en PDF, JPG o PNG.</p>
             {errorTipos && <Aviso>{errorTipos}</Aviso>}
             {!tipos && !errorTipos && <Cargando />}
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {tipos?.map((t) => (
                 <TarjetaTipo
                   key={t.slug}
                   tipo={t}
                   elegir={() => {
+                    if (conocido) return void empezarConSesion(t);
                     setTipo(t);
                     setPaso('mail');
                   }}
@@ -260,36 +223,39 @@ export default function Fitosanitarios() {
               ))}
             </div>
             <AvisoEnlace />
-            <section className="mt-10 flex flex-col gap-3 rounded-2xl border border-verde-500/40 bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <section className="mt-10 flex flex-col gap-3 rounded-2xl border border-primary/40 bg-card p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
               <div>
-                <h2 className="font-medium text-verde-800">¿Ya tenés certificados?</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Mirá sus vencimientos, descargalos y renová uno o varios a la vez.</p>
+                <h2 className="font-medium text-foreground">¿Ya tenés certificados o tenés solicitudes en trámite?</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {conocido
+                    ? <>Estás con el mail <strong className="text-foreground">{conocido}</strong>. Seguí tus solicitudes, descargá tus certificados o renovalos.</>
+                    : 'Entrá con tu mail: te mandamos un código y vas a ver tus solicitudes para seguirlas, y tus certificados para descargarlos o renovarlos.'}
+                </p>
               </div>
               <Button asChild size="lg" className="rounded-lg">
-                <Link to="/pagar/fitosanitarios/mis-certificados">Mis certificados <ArrowRight className="size-4" /></Link>
+                <Link to="/pagar/fitosanitarios/mis-certificados">{conocido ? 'Ver mis trámites' : 'Entrar con mi mail'} <ArrowRight className="size-4" /></Link>
               </Button>
             </section>
-            <Recuperar />
           </motion.div>
         )}
 
         {paso === 'mail' && tipo && (
           <Tarjeta k="mail">
             <Kicker>{tipo.nombre}</Kicker>
-            <h2 className="mt-1 text-xl font-medium text-verde-800">¿A qué mail te avisamos?</h2>
+            <h2 className="mt-1 text-xl font-medium text-foreground">¿A qué mail te avisamos?</h2>
             <p className="mt-1 text-muted-foreground">
               No hace falta crear una cuenta. Te mandamos un código para confirmar que el mail es tuyo; ahí te van a llegar las novedades y el enlace para seguir la solicitud.
             </p>
-            <form className="mt-6 flex flex-col gap-3 sm:flex-row" onSubmit={pedirCodigo}>
+            <form className="mt-6 flex max-w-2xl flex-col gap-3 sm:flex-row" onSubmit={pedirCodigo}>
               <div className="flex-1">
-                <FloatingInput label="Mail" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} labelClassName="bg-white" className={inputClase} />
+                <FloatingInput label="Mail" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} labelClassName="bg-card" className={inputClase} />
               </div>
               <Button type="submit" size="lg" className="h-12 rounded-lg px-6" disabled={ocupado}>
                 Enviar código
               </Button>
             </form>
             {error && <div className="mt-4"><Aviso>{error}</Aviso></div>}
-            <Button variant="link" className="mt-4 px-0 text-verde-700" onClick={() => setPaso('tipo')}>
+            <Button variant="link" className="mt-4 px-0 text-primary" onClick={() => setPaso('tipo')}>
               Elegir otro tipo
             </Button>
           </Tarjeta>
@@ -297,14 +263,14 @@ export default function Fitosanitarios() {
 
         {paso === 'codigo' && tipo && (
           <Tarjeta k="codigo">
-            <span className="mb-4 flex size-12 items-center justify-center rounded-full bg-crema-200 text-verde-600">
+            <span className="mb-4 flex size-12 items-center justify-center rounded-full bg-secondary text-primary">
               <MailCheck className="size-6" />
             </span>
-            <h2 className="text-xl font-medium text-verde-800">Revisá tu mail</h2>
+            <h2 className="text-xl font-medium text-foreground">Revisá tu mail</h2>
             <p className="mt-1 text-muted-foreground">
               Te mandamos un código de 6 números a <strong className="text-foreground">{email}</strong>. Vence en 15 minutos. Si no lo ves, buscá en spam.
             </p>
-            <form className="mt-6 flex flex-col gap-3 sm:flex-row" onSubmit={crear}>
+            <form className="mt-6 flex max-w-2xl flex-col gap-3 sm:flex-row" onSubmit={crear}>
               <div className="flex-1">
                 <FloatingInput
                   label="Código"
@@ -314,7 +280,7 @@ export default function Fitosanitarios() {
                   required
                   value={codigo}
                   onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))}
-                  labelClassName="bg-white"
+                  labelClassName="bg-card"
                   className={cn(inputClase, 'tracking-[0.4em]')}
                 />
               </div>
@@ -324,10 +290,10 @@ export default function Fitosanitarios() {
             </form>
             {error && <div className="mt-4"><Aviso>{error}</Aviso></div>}
             <div className="mt-4 flex flex-wrap gap-x-4">
-              <Button variant="link" className="px-0 text-verde-700" onClick={() => pedirCodigo()} disabled={ocupado}>
+              <Button variant="link" className="px-0 text-primary" onClick={() => pedirCodigo()} disabled={ocupado}>
                 Mandar otro código
               </Button>
-              <Button variant="link" className="px-0 text-verde-700" onClick={() => setPaso('mail')}>
+              <Button variant="link" className="px-0 text-primary" onClick={() => setPaso('mail')}>
                 Cambiar el mail
               </Button>
             </div>
@@ -337,7 +303,7 @@ export default function Fitosanitarios() {
         {paso === 'existentes' && tipo && (
           <Tarjeta k="existentes">
             <Kicker>Mail verificado</Kicker>
-            <h2 className="mt-1 text-xl font-medium text-verde-800">
+            <h2 className="mt-1 text-xl font-medium text-foreground">
               {existentes.length === 1 ? 'Ya tenés una solicitud en curso' : `Ya tenés ${existentes.length} solicitudes en curso`}
             </h2>
             <p className="mt-1 text-muted-foreground">
@@ -347,7 +313,7 @@ export default function Fitosanitarios() {
               {existentes.map((x) => (
                 <li key={x.numero} className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="font-medium text-verde-800">{x.tipoNombre}</p>
+                    <p className="font-medium text-foreground">{x.tipoNombre}</p>
                     <p className="text-sm text-muted-foreground">
                       {x.numero} · {etiquetasEstado[x.estado]} · {fechaHora(x.actualizadaEn)}
                     </p>

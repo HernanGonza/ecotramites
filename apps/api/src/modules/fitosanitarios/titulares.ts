@@ -19,6 +19,10 @@ import {
 import { pool } from '../../db.js';
 import { emailCanonico } from '../../core/verificacion.js';
 import { ErrorSolicitud, configModulo, type FilaSolicitud } from './solicitudes.js';
+import { sinAcentos } from './certificados.js';
+
+/** Tipos de certificado que admiten modificaciones (drones y curso de operario). */
+const TIPOS_MODIFICABLES = ['prestadores'];
 
 // --- DNI / CUIT ------------------------------------------------------------------------------------
 
@@ -147,21 +151,24 @@ export async function configRenovacion(): Promise<ConfigRenovacion> {
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
-/** Un certificado puntual (el que emitió una solicitud), o null si no existe. */
-export async function certificadoPorId(id: string): Promise<CertificadoVista | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const { rows } = await pool.query<FilaCert>(
+/** Todos los certificados que emitió una solicitud (uno por actividad o por vehículo). */
+export async function certificadosDeSolicitud(solicitudId: string): Promise<CertificadoVista[]> {
+  const { rows } = await pool.query<FilaCert & { tipo_nombre: string | null; etiqueta: string | null }>(
     `select c.id, c.registro_id, c.numero, c.vigente_desde::text, c.vence_en::text, c.emitido_en, c.estado, c.dias_para_vencer,
-            c.renovado_de, c.codigo_verificacion, c.revocado_en, c.revocado_motivo
-       from public.fito_certificados_estado c where c.id = $1`,
-    [id],
+            c.renovado_de, c.codigo_verificacion, c.revocado_en, c.revocado_motivo, t.nombre as tipo_nombre, r.objeto_etiqueta as etiqueta
+       from public.fito_certificados_estado c
+       join public.fitosanitarios_domisanitarios r on r.id = c.registro_id
+       left join public.tipos_fito_domi t on t.id = c.tipo_id
+      where c.solicitud_id = $1 order by c.numero`,
+    [solicitudId],
   );
-  return rows[0] ? certVista(rows[0]) : null;
+  return rows.map((c) => ({ ...certVista(c), detalle: [c.tipo_nombre, c.etiqueta].filter(Boolean).join(' · ') }));
 }
 
 interface FilaCert {
   id: string; registro_id: string; numero: string; vigente_desde: string; vence_en: string; emitido_en: Date; estado: EstadoCertificado;
   dias_para_vencer: number; renovado_de: string | null; codigo_verificacion: string; revocado_en: Date | null; revocado_motivo: string | null;
+  reemplazado: boolean;
 }
 
 const certVista = (c: FilaCert): CertificadoVista => ({
@@ -170,7 +177,7 @@ const certVista = (c: FilaCert): CertificadoVista => ({
   vigenteDesde: c.vigente_desde,
   venceEn: c.vence_en,
   emitidoEn: c.emitido_en.toISOString(),
-  estado: c.estado,
+  estado: c.reemplazado && c.estado !== 'revocado' ? 'reemplazado' : c.estado,
   diasParaVencer: c.dias_para_vencer,
   renovadoDe: c.renovado_de,
   codigoVerificacion: c.codigo_verificacion,
@@ -210,18 +217,20 @@ async function objetosDe(titularIds: string[]): Promise<Map<string, ObjetoVista[
     ),
     pool.query<FilaCert>(
       `select c.id, c.registro_id, c.numero, c.vigente_desde::text, c.vence_en::text, c.emitido_en, c.estado, c.dias_para_vencer,
-              c.renovado_de, c.codigo_verificacion, c.revocado_en, c.revocado_motivo
+              c.renovado_de, c.codigo_verificacion, c.revocado_en, c.revocado_motivo,
+              exists (select 1 from public.fito_certificados x where x.renovado_de = c.id and x.es_modificacion) as reemplazado
          from public.fito_certificados_estado c where c.titular_id = any($1::uuid[]) order by c.vigente_desde desc, c.emitido_en desc`,
       [titularIds],
     ),
-    pool.query<{ renueva_certificado_id: string; numero: string }>(
-      `select renueva_certificado_id, numero from pagos.fito_solicitudes
-        where renueva_certificado_id is not null and titular_id = any($1::uuid[])
+    pool.query<{ renueva_certificado_id: string; numero: string; clase: string }>(
+      `select coalesce(renueva_certificado_id, modifica_certificado_id) as renueva_certificado_id, numero, tipo_solicitud as clase from pagos.fito_solicitudes
+        where coalesce(renueva_certificado_id, modifica_certificado_id) is not null and titular_id = any($1::uuid[])
           and estado in ('borrador','enviada','en_revision','observada','aprobada','pagada')`,
       [titularIds],
     ),
   ]);
-  const enCurso = new Map(curso.rows.map((r) => [r.renueva_certificado_id, r.numero]));
+  const enCurso = new Map(curso.rows.filter((r) => r.clase === 'renovacion').map((r) => [r.renueva_certificado_id, r.numero]));
+  const modEnCurso = new Map(curso.rows.filter((r) => r.clase === 'modificacion').map((r) => [r.renueva_certificado_id, r.numero]));
   const certsPorObjeto = new Map<string, FilaCert[]>();
   for (const c of certs.rows) certsPorObjeto.set(c.registro_id, [...(certsPorObjeto.get(c.registro_id) ?? []), c]);
 
@@ -233,6 +242,17 @@ async function objetosDe(titularIds: string[]): Promise<Map<string, ObjetoVista[
     const actual = ultimo && ultimo.estado !== 'revocado' ? ultimo : null;
     const enCursoNum = actual ? enCurso.get(actual.id) ?? null : null;
     const motivo = motivoNoRenovar({ estado: o.estado, dias: o.dias_para_vencer, enCurso: enCursoNum, tieneCertificado: !!actual }, cfg);
+    const modNum = actual ? modEnCurso.get(actual.id) ?? null : null;
+    const modificable = (o.tipo_nombre ?? '') !== '' && TIPOS_MODIFICABLES.some((m) => sinAcentos(o.tipo_nombre ?? '').startsWith(m));
+    const motivoMod = !modificable
+      ? 'Este tipo de certificado no admite modificaciones.'
+      : !actual || actual.estado !== 'vigente'
+        ? 'Solo se puede modificar un certificado vigente.'
+        : modNum
+          ? `Ya hay una modificación en curso (${modNum}).`
+          : enCursoNum
+            ? `Hay una renovación en curso (${enCursoNum}).`
+            : null;
     const vista: ObjetoVista = {
       id: o.id,
       nroRegistro: o.nro_registro === null ? null : Number(o.nro_registro),
@@ -248,6 +268,9 @@ async function objetosDe(titularIds: string[]): Promise<Map<string, ObjetoVista[
       puedeRenovar: motivo === null,
       motivoNoRenovar: motivo,
       renovacionEnCurso: enCursoNum,
+      puedeModificar: motivoMod === null,
+      motivoNoModificar: motivoMod,
+      modificacionEnCurso: actual ? modEnCurso.get(actual.id) ?? null : null,
       certificados: lista.map(certVista),
     };
     porTitular.set(o.titular_id, [...(porTitular.get(o.titular_id) ?? []), vista]);
@@ -272,9 +295,9 @@ export async function titularesPorIds(ids: string[]): Promise<(FilaTitular & { o
 }
 
 export const solicitudesDeTitular = async (titularId: string, soloEmailCanonico?: string) => {
-  const { rows } = await pool.query<{ id: string; numero: string; tipo: string; tipo_solicitud: 'alta' | 'renovacion'; estado: string; enviada_en: Date | null }>(
+  const { rows } = await pool.query<{ id: string; numero: string; tipo: string; tipo_solicitud: 'alta' | 'renovacion' | 'modificacion'; estado: string; enviada_en: Date | null }>(
     `select id, numero, tipo, tipo_solicitud, estado, enviada_en from pagos.fito_solicitudes
-      where titular_id = $1 and estado <> 'borrador' ${soloEmailCanonico ? 'and email_canonico = $2' : ''}
+      where titular_id = $1 and estado <> 'cancelada' ${soloEmailCanonico ? 'and email_canonico = $2' : "and estado <> 'borrador'"}
       order by created_at desc limit 100`,
     soloEmailCanonico ? [titularId, soloEmailCanonico] : [titularId],
   );

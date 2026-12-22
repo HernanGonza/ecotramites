@@ -14,15 +14,15 @@ export default function Cookies() {
 
   return (
     <Marco>
-      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
-        <h1 className="text-3xl leading-tight font-medium tracking-tight text-verde-800 sm:text-4xl">Cookies y sesión</h1>
+      <main className="px-4 py-10 sm:px-6 sm:py-14 lg:px-10">
+        <h1 className="text-3xl leading-tight font-medium tracking-tight text-foreground sm:text-4xl">Cookies y sesión</h1>
         <p className="mt-4 text-muted-foreground">
           Este sitio usa una única cookie técnica por trámite, necesaria para que el sistema reconozca que sos la misma persona entre una
           pantalla y la siguiente. Sin ella no se podría completar el trámite.
         </p>
 
         <section className="mt-8">
-          <h2 className="text-xl font-medium text-verde-800">Qué cookie es y para qué sirve</h2>
+          <h2 className="text-xl font-medium text-foreground">Qué cookie es y para qué sirve</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
             <li>
               Es una cookie de <strong className="font-medium text-foreground">sesión</strong>: guarda un código al azar que identifica tu
@@ -35,13 +35,13 @@ export default function Cookies() {
             </li>
             <li>
               En tu navegador guardamos además una marca para no volver a mostrarte el aviso de cookies (la llave{' '}
-              <code className="rounded bg-crema-200 px-1">aviso-cookies-visto</code>); no se envía al servidor.
+              <code className="rounded bg-secondary px-1">aviso-cookies-visto</code>); no se envía al servidor.
             </li>
           </ul>
         </section>
 
         <section className="mt-8">
-          <h2 className="text-xl font-medium text-verde-800">Cuánto dura la sesión</h2>
+          <h2 className="text-xl font-medium text-foreground">Cuánto dura la sesión</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
             <li>Se cierra sola después de unos <strong className="font-medium text-foreground">30 minutos sin actividad</strong>.</li>
             <li>Y como máximo a las <strong className="font-medium text-foreground">4 horas</strong> de haber entrado, aunque estés usándola.</li>
@@ -54,7 +54,7 @@ export default function Cookies() {
         </section>
 
         <section className="mt-8">
-          <h2 className="text-xl font-medium text-verde-800">Cómo volver a entrar</h2>
+          <h2 className="text-xl font-medium text-foreground">Cómo volver a entrar</h2>
           <p className="mt-3 text-muted-foreground">
             Elegí el trámite, ingresá tu mail y te mandamos un código y, con él, un enlace nuevo a tus solicitudes. El enlace se usa una sola
             vez y reemplaza a los anteriores. Para cerrar tu sesión antes, usá el botón «Salir» de «Mis certificados» o borrá las cookies de este sitio
@@ -63,7 +63,7 @@ export default function Cookies() {
         </section>
 
         <p className="mt-10">
-          <Link to="/" className="font-medium text-verde-700 underline underline-offset-2">
+          <Link to="/" className="font-medium text-primary underline underline-offset-2">
             Volver al inicio
           </Link>
         </p>

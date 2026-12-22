@@ -1,6 +1,6 @@
 import Cargando from '@botonera/marca/Cargando';
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw } from '@botonera/marca/iconos';
 import { api } from './sesion';
 
 interface Estado {
@@ -39,15 +39,15 @@ export default function Estado() {
   }, [cargar]);
 
   if (!e) return error ? <p role="alert" className="text-destructive">{error}</p> : <Cargando />;
-  const caja = 'rounded-2xl border border-border bg-white p-5';
+  const caja = 'rounded-2xl border border-border bg-card p-5';
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-medium text-verde-800">Estado del sistema</h1>
+          <h1 className="text-2xl font-medium text-foreground">Estado del sistema</h1>
           <p className="mt-1 text-sm text-muted-foreground">Se actualiza solo cada 30 segundos. Solo muestra si cada cosa está configurada, nunca claves.</p>
         </div>
-        <button type="button" onClick={cargar} className="rounded-full border border-border p-2 hover:bg-crema-200" aria-label="Actualizar" title="Actualizar"><RefreshCw className="size-4" /></button>
+        <button type="button" onClick={cargar} className="rounded-full border border-border p-2 hover:bg-secondary" aria-label="Actualizar" title="Actualizar"><RefreshCw className="size-4" /></button>
       </div>
       {error && <p role="alert" className="text-destructive">{error}</p>}
       {e.alertas.length ? (
@@ -55,7 +55,7 @@ export default function Estado() {
           {e.alertas.map((a) => <li key={a} className="rounded-lg bg-destructive/8 px-4 py-3 text-sm text-destructive">{a}</li>)}
         </ul>
       ) : (
-        <p className="rounded-lg bg-sage-200 px-4 py-3 text-sm text-verde-800">Todo en orden: sin alertas.</p>
+        <p className="rounded-lg bg-secondary px-4 py-3 text-sm text-foreground">Todo en orden: sin alertas.</p>
       )}
       <div className="grid gap-4 md:grid-cols-2">
         <section className={caja}>

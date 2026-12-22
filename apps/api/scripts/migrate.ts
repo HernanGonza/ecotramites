@@ -15,6 +15,10 @@ await client.connect();
 try {
   // Un solo migrador a la vez.
   await client.query('select pg_advisory_lock(727001)');
+  // Base propia en Docker (BASE_PROPIA=1): primero las tablas de plataforma que las migraciones esperan encontrar.
+  if (process.env.BASE_PROPIA === '1') {
+    await client.query(await readFile(fileURLToPath(new URL('../../../db/base-propia.sql', import.meta.url)), 'utf8'));
+  }
   await client.query(`create schema if not exists pagos`);
   await client.query(
     `create table if not exists pagos._migraciones (
@@ -42,6 +46,13 @@ try {
       console.error(`✘ ${archivo}`);
       throw error;
     }
+  }
+  // La migración 0003 crea el rol `botonera` sin contraseña: se la ponemos acá (la sacamos del entorno, no del repo).
+  const clave = process.env.BOTONERA_DB_PASSWORD;
+  if (clave) {
+    const { rows } = await client.query<{ sql: string }>("select format('alter role botonera password %L', $1::text) as sql", [clave]);
+    await client.query(rows[0].sql);
+    console.log('✔ contraseña del rol botonera');
   }
 } finally {
   await client.end();

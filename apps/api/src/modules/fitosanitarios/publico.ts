@@ -6,14 +6,14 @@
 import type { PoolClient } from 'pg';
 import { createHash, randomUUID } from 'node:crypto';
 import express, { Router, type NextFunction, type Request, type Response } from 'express';
-import { errorDeValor, estadosEditables, type EstadoSolicitud, formatosDocumento, maxBytesDocumento } from '@botonera/shared';
+import { errorDeValor, expandirRequisitos, estadosCancelables, estadosEditables, type EstadoSolicitud, formatosDocumento, maxBytesDocumento } from '@botonera/shared';
 import { pool } from '../../db.js';
 import { descargarArchivo, subirArchivo, tipoPorContenido } from '../../core/storage.js';
 import { emailCanonico, emailValido, normalizarEmail, pedirCodigo, verificarCodigo } from '../../core/verificacion.js';
 import { renovacionSinCambios } from './renovaciones.js';
 import { emitirCertificado, pdfDeCertificado, urlVerificacion } from './certificados.js';
 import { registrarPagoSimulado } from '../../core/pago-simulado.js';
-import { ErrorPago, iniciarPago, registrarEnganchePago, revisarPagosPendientes, marcarRevision } from '../../core/pagos-online.js';
+import { ErrorPago, iniciarPago, ordenesPendientes, registrarEnganchePago, revisarPagosPendientes, marcarRevision } from '../../core/pagos-online.js';
 import { esRepresentante } from './titulares.js';
 import {
   BUCKET,
@@ -36,6 +36,9 @@ import {
   descartarToken,
   emitirToken,
   enTransaccion,
+  requisitosDeSolicitud,
+  definicionDeTipo,
+  lineasDeSolicitud,
   enlaceSolicitud,
   enlaceVigente,
   nombreTramite,
@@ -215,8 +218,10 @@ publicoRouter.post('/codigo', async (req, res, next) => {
  */
 publicoRouter.post('/solicitudes', async (req, res, next) => {
   try {
-    const email = normalizarEmail(String(req.body?.email ?? ''));
     const codigo = String(req.body?.codigo ?? '').trim();
+    // Sin código vale una sesión que ya probó el mail en este navegador: no se lo pide de nuevo.
+    const sesion = codigo ? null : await personaPorSesion(leerCookie(req));
+    const email = normalizarEmail(sesion?.email ?? String(req.body?.email ?? ''));
     const tipo = String(req.body?.tipo ?? '');
     const nueva = req.body?.nueva === true;
     const config = await configModulo();
@@ -230,7 +235,7 @@ publicoRouter.post('/solicitudes', async (req, res, next) => {
         )
       : { rows: [] };
     const consumir = nueva || !enCurso.length;
-    if (!emailValido(email) || !(await verificarCodigo(email, PROPOSITO_CODIGO, codigo, { consumir }))) {
+    if (!sesion && (!emailValido(email) || !(await verificarCodigo(email, PROPOSITO_CODIGO, codigo, { consumir })))) {
       throw new ErrorSolicitud(400, 'El código no es correcto o ya venció. Pedí uno nuevo.');
     }
     if (!consumir) {
@@ -264,7 +269,7 @@ publicoRouter.post('/solicitudes', async (req, res, next) => {
       return rows[0];
     });
     // La persona acaba de probar su mail: entra directo, con sesión. El enlace del mail es para volver más tarde.
-    ponerCookie(res, await abrirSesion(s.id, clienteDe(req)));
+    ponerCookie(res, await abrirSesion(s.id, clienteDe(req), pool, email));
     await avisar({
       para: email,
       asunto: `Solicitud ${s.numero}: tu enlace para continuar`,
@@ -288,9 +293,11 @@ publicoRouter.post('/solicitudes', async (req, res, next) => {
  */
 publicoRouter.post('/continuar', async (req, res, next) => {
   try {
-    const email = normalizarEmail(String(req.body?.email ?? ''));
     const numero = String(req.body?.numero ?? '');
-    if (!emailValido(email) || !(await verificarCodigo(email, PROPOSITO_CODIGO, String(req.body?.codigo ?? '').trim()))) {
+    const codigo = String(req.body?.codigo ?? '').trim();
+    const sesion = codigo ? null : await personaPorSesion(leerCookie(req));
+    const email = normalizarEmail(sesion?.email ?? String(req.body?.email ?? ''));
+    if (!sesion && (!emailValido(email) || !(await verificarCodigo(email, PROPOSITO_CODIGO, codigo)))) {
       throw new ErrorSolicitud(400, 'El código no es correcto o ya venció. Pedí uno nuevo.');
     }
     // Por mail verificado Y número: con el número de otra persona no se obtiene nada.
@@ -299,7 +306,7 @@ publicoRouter.post('/continuar', async (req, res, next) => {
       [email, numero],
     );
     if (!rows[0]) throw new ErrorSolicitud(404, 'No encontramos esa solicitud.');
-    ponerCookie(res, await abrirSesion(rows[0].id, clienteDe(req)));
+    ponerCookie(res, await abrirSesion(rows[0].id, clienteDe(req), pool, email));
     res.json({ ok: true });
   } catch (e) {
     next(e);
@@ -363,7 +370,8 @@ publicoRouter.post('/recuperar', async (req, res, next) => {
  */
 publicoRouter.post('/sesion', async (req, res, next) => {
   try {
-    const r = await canjearEnlace(String(req.body?.token ?? ''), clienteDe(req));
+    const antes = await personaPorSesion(leerCookie(req));
+    const r = await canjearEnlace(String(req.body?.token ?? ''), clienteDe(req), antes?.email);
     if (!('cookie' in r)) {
       const usado = r.motivo === 'usado';
       res.status(404).json({
@@ -413,10 +421,12 @@ publicoRouter.put('/solicitud/datos', conSesion, async (req, res, next) => {
     exigirEditable(s);
     const recibidos = req.body?.datos;
     if (!recibidos || typeof recibidos !== 'object') throw new ErrorSolicitud(400, 'Faltan los datos.');
-    const tipo = await tipoPublico(await configModulo(), s.tipo);
+    const config = await configModulo();
+    const enviados = Object.fromEntries(Object.entries(recibidos).filter((e): e is [string, string] => typeof e[1] === 'string'));
+    const requisitos = expandirRequisitos(definicionDeTipo(config, s.tipo).definicion, { ...s.datos, ...enviados }, s.tipo_solicitud === 'renovacion');
     const datos: Record<string, string> = {};
     const errores: Record<string, string> = {};
-    for (const r of tipo.requisitos) {
+    for (const r of requisitos) {
       if (r.tipo === 'documento') continue;
       const v = typeof recibidos[r.clave] === 'string' ? recibidos[r.clave].trim().slice(0, 500) : s.datos[r.clave] ?? '';
       if (v) datos[r.clave] = v;
@@ -455,8 +465,7 @@ publicoRouter.put(
     try {
       const s = solicitudDe(res);
       exigirEditable(s);
-      const tipo = await tipoPublico(await configModulo(), s.tipo);
-      const requisito = tipo.requisitos.find((r) => r.clave === req.params.requisito && r.tipo === 'documento');
+      const requisito = requisitosDeSolicitud(await configModulo(), s).find((r) => r.clave === req.params.requisito && r.tipo === 'documento');
       if (!requisito) throw new ErrorSolicitud(400, 'Ese documento no corresponde a esta solicitud.');
       const contenido = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
       if (!contenido.length) throw new ErrorSolicitud(400, 'El archivo está vacío.');
@@ -515,8 +524,7 @@ publicoRouter.put('/solicitud/documentos/:requisito/vencimiento', conSesion, asy
   try {
     const s = solicitudDe(res);
     exigirEditable(s);
-    const tipo = await tipoPublico(await configModulo(), s.tipo);
-    const requisito = tipo.requisitos.find((r) => r.clave === req.params.requisito && r.tipo === 'documento' && r.venceEn);
+    const requisito = requisitosDeSolicitud(await configModulo(), s).find((r) => r.clave === req.params.requisito && r.tipo === 'documento' && r.venceEn);
     if (!requisito) throw new ErrorSolicitud(400, 'Ese documento no tiene fecha de vencimiento.');
     const venceEn = leerVencimiento(String(req.body?.venceEn ?? ''), true);
     const { rowCount } = await enTransaccion(async (client) => {
@@ -564,8 +572,8 @@ publicoRouter.post('/solicitud/enviar', conSesion, async (_req, res, next) => {
       return;
     }
     // Una renovación solo la envía quien sigue siendo representante del titular (pudo haber sido dado de baja desde que la armó).
-    if (s.tipo_solicitud === 'renovacion' && !(s.titular_id && (await esRepresentante(emailCanonico(s.email), s.titular_id)))) {
-      throw new ErrorSolicitud(403, 'Ya no sos representante de este titular: no podés enviar la renovación.');
+    if (s.tipo_solicitud !== 'alta' && !(s.titular_id && (await esRepresentante(emailCanonico(s.email), s.titular_id)))) {
+      throw new ErrorSolicitud(403, 'Ya no sos representante de este titular: no podés enviar esta solicitud.');
     }
     const reenvio = s.estado === 'observada';
     let sinRevision = false;
@@ -614,6 +622,26 @@ publicoRouter.post('/solicitud/enviar', conSesion, async (_req, res, next) => {
 });
 
 
+// La persona se equivocó o no va a seguir: la solicitud deja de estar en curso. Con un pago iniciado no se
+// puede, porque la plata podría acreditarse después.
+publicoRouter.post('/solicitud/cancelar', conSesion, async (_req, res, next) => {
+  try {
+    const s = solicitudDe(res);
+    await comoSolicitud(revisarPagosPendientes(MODULO, [s.id]));
+    await enTransaccion(async (client) => {
+      const fila = await bloquear(client, s.id);
+      if (!estadosCancelables.includes(fila.estado)) throw new ErrorSolicitud(409, 'Esta solicitud ya no se puede cancelar.');
+      if ((await ordenesPendientes(client, MODULO, [fila.id])).length) {
+        throw new ErrorSolicitud(409, 'Iniciaste un pago que todavía no está confirmado: no se puede cancelar hasta que el banco responda.');
+      }
+      await cambiarEstado(client, fila, 'cancelada', { actor: 'solicitante', nota: 'Cancelada por la persona.' });
+    });
+    res.json({ ok: true });
+  } catch (e) {
+    next(e);
+  }
+});
+
 // --- Pago online (Click de Pago) -----------------------------------------------------------------------------
 // El monto lo calcula el servidor: el navegador solo recibe el formulario ya firmado y lo envía al banco.
 // El pago se da por hecho únicamente cuando el aviso del banco se reconfirma con una consulta al banco (core/pagos-online.ts).
@@ -625,7 +653,7 @@ publicoRouter.post('/solicitud/pagar', conSesion, async (req, res, next) => {
       const fila = await bloquear(client, s.id);
       if (fila.estado !== 'aprobada') throw new ErrorSolicitud(409, 'La solicitud tiene que estar aprobada para poder pagarla.');
       await exigirAprobacionVigente(client, fila);
-      const importe = (await tipoPublico(await configModulo(), fila.tipo)).importeCentavos;
+      const importe = (await lineasDeSolicitud(await configModulo(), fila)).importeCentavos;
       try {
         return await iniciarPago(client, {
           moduloSlug: MODULO, refId: fila.id, identificador: fila.numero, importeCentavos: importe ?? 0,
@@ -670,9 +698,9 @@ registrarEnganchePago(MODULO, {
         if (fila.estado !== 'aprobada') throw new Error(`la solicitud ${fila.numero} está "${fila.estado}" y no "aprobada"`);
         await cambiarEstado(client, fila, 'pagada', { actor: 'sistema', nota: `Pago confirmado por Click de Pago (orden ${orden.id}).` });
         await client.query('update pagos.fito_solicitudes set orden_id = $2 where id = $1', [fila.id, orden.id]);
-        const c = await emitirCertificado(client, { ...fila, estado: 'pagada' }, { actor: 'sistema' });
+        const certificados = await emitirCertificado(client, { ...fila, estado: 'pagada' }, { actor: 'sistema' });
         await client.query('release savepoint solicitud_pagada');
-        emitidas.push({ numero: fila.numero, certificado: c.numero, venceEn: c.venceEn, codigo: c.codigoVerificacion, email: fila.email });
+        emitidas.push(...certificados.map((c) => ({ numero: fila.numero, certificado: c.numero, venceEn: c.venceEn, codigo: c.codigoVerificacion, email: fila.email })));
       } catch (e) {
         await client.query('rollback to savepoint solicitud_pagada');
         fallas.push(`${id}: ${(e as Error).message}`);
@@ -714,10 +742,10 @@ publicoRouter.post('/solicitud/pagar-simulado', conSesion, async (_req, res, nex
   try {
     if (!pagoSimulado) throw new ErrorSolicitud(404, 'El pago simulado no está habilitado.');
     const s = solicitudDe(res);
-    const c = await enTransaccion(async (client) => {
+    const certificados = await enTransaccion(async (client) => {
       const fila = await bloquear(client, s.id);
       if (fila.estado !== 'aprobada') throw new ErrorSolicitud(409, 'La solicitud tiene que estar aprobada para poder pagarla.');
-      const importe = (await tipoPublico(await configModulo(), fila.tipo)).importeCentavos;
+      const importe = (await lineasDeSolicitud(await configModulo(), fila)).importeCentavos;
       if (!importe || importe <= 0) throw new ErrorSolicitud(409, 'Este trámite no tiene una tarifa cargada: cargala en el panel de Recaudaciones.');
       await cambiarEstado(client, fila, 'pagada', { actor: 'solicitante', nota: 'Pago simulado (demostración).' });
       // Deja la orden, el pago y el comprobante como un pago real: así el panel de Recaudaciones lo ve.
@@ -725,13 +753,14 @@ publicoRouter.post('/solicitud/pagar-simulado', conSesion, async (_req, res, nex
       await client.query('update pagos.fito_solicitudes set orden_id = $2 where id = $1', [fila.id, pago.ordenId]);
       return emitirCertificado(client, { ...fila, estado: 'pagada' }, { actor: 'sistema' });
     });
+    const c = certificados[0];
     await avisar({
       para: s.email,
       asunto: `Solicitud ${s.numero}: pago recibido y certificado emitido`,
       titulo: 'Recibimos tu pago',
       parrafos: [
-        `Tu solicitud ${s.numero} está paga y el certificado ${c.numero} ya fue emitido (vigente hasta el ${c.venceEn.split('-').reverse().join('/')}).`,
-        'Podés descargarlo volviendo a entrar con tu mail a "Mis certificados". El PDF lleva un código QR para verificar que es auténtico.',
+        `Tu solicitud ${s.numero} está paga. Se emitió: ${certificados.map((x) => `${x.numero} (vigente hasta el ${x.venceEn.split('-').reverse().join('/')})`).join(', ')}.`,
+        'Podés descargarlos volviendo a entrar con tu mail a "Mis certificados". Cada PDF lleva un código QR para verificar que es auténtico.',
       ],
       boton: { texto: 'Verificar el certificado', url: urlVerificacion(c.codigoVerificacion) },
     });
@@ -742,10 +771,13 @@ publicoRouter.post('/solicitud/pagar-simulado', conSesion, async (_req, res, nex
 });
 
 /** PDF del certificado de la solicitud que se está viendo (con su sesión). */
-publicoRouter.get('/solicitud/certificado/pdf', conSesion, async (_req, res, next) => {
+publicoRouter.get('/solicitud/certificado/pdf', conSesion, async (req, res, next) => {
   try {
     const s = solicitudDe(res);
-    const r = s.certificado_id ? await pdfDeCertificado(s.certificado_id) : null;
+    // `?id=` elige entre los certificados que emitió ESTA solicitud.
+    const emitidos = (await solicitudPublica(s)).certificados;
+    const elegido = req.query.id ? emitidos.find((c) => c.id === req.query.id) : emitidos[0];
+    const r = elegido ? await pdfDeCertificado(elegido.id) : null;
     if (!r) throw new ErrorSolicitud(404, 'Esta solicitud todavía no tiene certificado.');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${r.numero}.pdf"`);

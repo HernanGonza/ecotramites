@@ -7,11 +7,12 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import type { MisTitularesResponse } from '@botonera/shared';
 import { pool } from '../../db.js';
 import { emailCanonico, emailValido, normalizarEmail, verificarCodigo } from '../../core/verificacion.js';
-import { ErrorSolicitud, MODULO, PROPOSITO_PERSONA, abrirSesionPersona, bloquear, cerrarSesion, configModulo, enTransaccion, personaPorSesion, segundosDeSesion, solicitudDeLaPersona, tipoPublico, type PersonaSesion, SQL_HOY, type FilaSolicitud } from './solicitudes.js';
+import { ErrorSolicitud, MODULO, PROPOSITO_PERSONA, abrirSesionPersona, bloquear, cerrarSesion, configModulo, enTransaccion, lineasDeSolicitud, personaPorSesion, segundosDeSesion, solicitudDeLaPersona, type PersonaSesion, SQL_HOY, type FilaSolicitud } from './solicitudes.js';
 import { ErrorPago, iniciarPago, revisarPagosPendientes } from '../../core/pagos-online.js';
 import { clienteDe, ipDe, leerCookie, ponerCookie } from './publico.js';
 import { titularesDeMail, titularesPorIds, solicitudesDeTitular, vinculosDe } from './titulares.js';
 import { crearRenovaciones } from './renovaciones.js';
+import { crearModificacion } from './modificaciones.js';
 import { pdfDeCertificado } from './certificados.js';
 
 export const personaRouter = Router();
@@ -89,9 +90,9 @@ personaRouter.get('/mis-titulares', conPersona, async (_req, res, next) => {
 });
 
 async function solicitudesSinTitular(canonico: string) {
-  const { rows } = await pool.query<{ id: string; numero: string; tipo: string; tipo_solicitud: 'alta' | 'renovacion'; estado: string; enviada_en: Date | null }>(
+  const { rows } = await pool.query<{ id: string; numero: string; tipo: string; tipo_solicitud: 'alta' | 'renovacion' | 'modificacion'; estado: string; enviada_en: Date | null }>(
     `select id, numero, tipo, tipo_solicitud, estado, enviada_en from pagos.fito_solicitudes
-      where email_canonico = $1 and titular_id is null order by created_at desc limit 50`,
+      where email_canonico = $1 and titular_id is null and estado <> 'cancelada' order by created_at desc limit 50`,
     [canonico],
   );
   return rows.map((r) => ({ id: r.id, numero: r.numero, tipo: r.tipo, tipoSolicitud: r.tipo_solicitud, estado: r.estado, enviadaEn: r.enviada_en?.toISOString() ?? null }));
@@ -107,15 +108,30 @@ personaRouter.post('/renovar', conPersona, async (req, res, next) => {
   }
 });
 
+/** Modificar un certificado vigente (agregar drones o acreditar el curso): crea una solicitud de modificación (borrador). */
+personaRouter.post('/modificar', conPersona, async (req, res, next) => {
+  try {
+    res.status(201).json(await crearModificacion(personaDe(res), String(req.body?.certificado ?? '')));
+  } catch (e) {
+    next(e);
+  }
+});
+
 /** Importe de la tasa de las solicitudes aprobadas (las únicas que se pueden pagar); el resto, null. */
-async function conImporte<T extends { estado: string; tipo: string }>(filas: T[]): Promise<(T & { importeCentavos: number | null })[]> {
+async function conImporte<T extends { id: string; estado: string }>(filas: T[]): Promise<(T & { importeCentavos: number | null })[]> {
   if (!filas.some((f) => f.estado === 'aprobada')) return filas.map((f) => ({ ...f, importeCentavos: null }));
   const config = await configModulo();
+  // El total depende de lo que tildó o cargó cada una.
+  const { rows } = await pool.query<{ id: string; tipo: string; datos: Record<string, string> }>(
+    'select id, tipo, datos from pagos.fito_solicitudes where id = any($1::uuid[])',
+    [filas.filter((f) => f.estado === 'aprobada').map((f) => f.id)],
+  );
   return Promise.all(
     filas.map(async (f) => {
-      if (f.estado !== 'aprobada') return { ...f, importeCentavos: null };
+      const s = rows.find((r) => r.id === f.id);
+      if (!s) return { ...f, importeCentavos: null };
       try {
-        return { ...f, importeCentavos: (await tipoPublico(config, f.tipo)).importeCentavos ?? null };
+        return { ...f, importeCentavos: (await lineasDeSolicitud(config, s)).importeCentavos };
       } catch {
         return { ...f, importeCentavos: null };
       }
@@ -152,7 +168,7 @@ personaRouter.post('/pagar', conPersona, async (req, res, next) => {
         if (fila.estado !== 'aprobada') throw new ErrorSolicitud(409, `La solicitud ${fila.numero} no está aprobada, así que todavía no se puede pagar.`);
         const { rows: plazo } = await client.query<{ vencida: boolean }>(`select $1::date < ${SQL_HOY} as vencida`, [fila.aprobacion_vence]);
         if (plazo[0].vencida) throw new ErrorSolicitud(409, `La aprobación de la solicitud ${fila.numero} venció: ya no se puede pagar.`);
-        const importe = (await tipoPublico(config, fila.tipo)).importeCentavos;
+        const importe = (await lineasDeSolicitud(config, fila)).importeCentavos;
         if (!importe || importe <= 0) throw new ErrorSolicitud(409, `La solicitud ${fila.numero} no tiene una tarifa cargada: escribinos.`);
         lineas.push({ id: fila.id, numero: fila.numero, tipo: fila.tipo, importeCentavos: importe });
       }

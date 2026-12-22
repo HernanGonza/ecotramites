@@ -1,7 +1,8 @@
 // Pago SIMULADO (demostración): solo existe cuando la API corre con EMISION_SIMULADA=1 y el front se compiló con
 // VITE_PAGO_SIMULADO=1. Hace de checkout de la pasarela para mostrar el circuito completo hasta el certificado.
+import { confirmar } from '@/lib/alertas';
 import { useState } from 'react';
-import { Download, Loader2, CreditCard } from 'lucide-react';
+import { Download, Loader2, CreditCard } from '@botonera/marca/iconos';
 import type { SolicitudPublica } from '@botonera/shared';
 import { Button } from '@/components/ui/button';
 import { api } from './api';
@@ -12,6 +13,7 @@ export function BotonPagoSimulado({ onPagada }: { onPagada: (s: SolicitudPublica
   const [pagando, setPagando] = useState(false);
   const [error, setError] = useState('');
   async function pagar() {
+    if (!(await confirmar({ titulo: '¿Pagar la tasa?', texto: 'Es un pago de demostración: no se cobra nada y se emite el certificado.', boton: 'Sí, pagar' }))) return;
     setPagando(true);
     setError('');
     try {
@@ -33,14 +35,14 @@ export function BotonPagoSimulado({ onPagada }: { onPagada: (s: SolicitudPublica
   );
 }
 
-export function BotonCertificado() {
+export function BotonCertificado({ id, detalle }: { id: string; detalle?: string }) {
   const [abriendo, setAbriendo] = useState(false);
   const [error, setError] = useState('');
   async function abrir() {
     setAbriendo(true);
     setError('');
     try {
-      await api.abrirCertificado();
+      await api.abrirCertificado(id);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -49,7 +51,7 @@ export function BotonCertificado() {
   return (
     <div className="flex flex-col items-start gap-2">
       <Button size="lg" className="rounded-lg" disabled={abriendo} onClick={abrir}>
-        {abriendo ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} Ver el certificado (PDF)
+        {abriendo ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} {detalle ? `Certificado: ${detalle} (PDF)` : 'Ver el certificado (PDF)'}
       </Button>
       {error && <p className="text-sm text-destructive">{error}</p>}
     </div>

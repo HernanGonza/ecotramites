@@ -53,7 +53,7 @@ export const ContinuousTabs: FC<ContinuousTabsProps> = ({
           relative flex w-fit max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar sm:gap-1 ${size === "sm" ? "p-1" : "p-1 sm:p-1.5"}
             rounded-full
             border border-border bg-card
-            shadow-[inset_0_-2px_4px_rgba(33,19,13,0.06),0_4px_12px_rgba(33,19,13,0.04)]
+           
             transition-all duration-300
           `}
             >

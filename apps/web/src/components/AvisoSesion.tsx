@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Clock } from 'lucide-react';
+import { Clock } from '@botonera/marca/iconos';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -70,8 +70,8 @@ export default function AvisoSesion() {
 
   return (
     <div role="alert" className="fixed inset-x-0 bottom-4 z-50 mx-auto w-[calc(100%-2rem)] max-w-xl print:hidden">
-      <div className="flex flex-col gap-3 rounded-xl border border-amarillo-400 bg-white p-4 text-sm shadow-lg sm:flex-row sm:items-center">
-        <Clock className="hidden size-5 shrink-0 text-verde-700 sm:block" aria-hidden="true" />
+      <div className="flex flex-col gap-3 rounded-xl border border-amarillo-400 bg-card p-4 text-sm shadow-lg sm:flex-row sm:items-center">
+        <Clock className="hidden size-5 shrink-0 text-primary sm:block" aria-hidden="true" />
         <p className="flex-1 text-foreground">
           {cerrada
             ? 'Tu sesión se cerró. Lo que ya guardaste sigue ahí: para continuar, ingresá de nuevo con tu mail.'

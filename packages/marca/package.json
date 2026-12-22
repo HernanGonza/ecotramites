@@ -7,6 +7,14 @@
     "./marca.css": "./marca.css",
     "./logos/*": "./logos/*",
     "./tailwind.css": "./tailwind.css",
-    "./Cargando": "./Cargando.tsx"
+    "./Cargando": "./Cargando.tsx",
+    "./alertas": "./alertas.ts",
+    "./iconos": "./iconos.tsx",
+    "./Logo": "./Logo.tsx",
+    "./Pie": "./Pie.tsx",
+    "./Ingreso": "./Ingreso.tsx"
+  },
+  "dependencies": {
+    "sweetalert2": "^11.26.28"
   }
 }

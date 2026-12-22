@@ -1,17 +1,17 @@
-import type { ComponentType, SVGProps } from 'react';
 import {
-  SidebarAnalyticsIcon,
-  SidebarFolderIcon,
-  SidebarHomeMutedIcon,
-  SidebarLinkIcon,
-  SidebarNetWorthIcon,
-  SidebarSettingsIcon,
-} from '@/components/watermelon/capitalio-dashboard/components/capitalio/icons';
+  ChartBar as SidebarAnalyticsIcon,
+  Folder as SidebarFolderIcon,
+  Home as SidebarHomeMutedIcon,
+  LinkIcon as SidebarLinkIcon,
+  Cash as SidebarNetWorthIcon,
+  Settings as SidebarSettingsIcon,
+  type LucideIcon,
+} from '@botonera/marca/iconos';
 
 export type ItemNavegacion = {
   nombre: string;
   ruta: string;
-  icono: ComponentType<SVGProps<SVGSVGElement>>;
+  icono: LucideIcon;
   /** Título de la barra superior si difiere del nombre. */
   titulo?: string;
   /** La pantalla usa el selector de período. */

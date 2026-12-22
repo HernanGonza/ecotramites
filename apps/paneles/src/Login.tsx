@@ -1,9 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { motion } from 'motion/react';
-import { Loader2, LogIn } from 'lucide-react';
-import logo from '@botonera/marca/logos/ecologia-misiones-horizontal.svg';
-import flor from '@botonera/marca/logos/flor-lapacho.svg';
+import { Loader2, LogIn } from '@botonera/marca/iconos';
+import Ingreso from '@botonera/marca/Ingreso';
 import { Button } from '@/components/ui/button';
 import { FloatingInput } from '@/components/watermelon/floating-input';
 import { otrosPaneles } from './otros';
@@ -21,7 +19,7 @@ function yaSeIntento(destino: string) {
   }
 }
 
-const campo = 'h-12 bg-white text-base focus:border-rosa-600 focus:ring-3 focus:ring-rosa-600/20';
+const campo = 'h-12 text-base';
 
 export default function Login() {
   const { estado, entrar } = useSesion();
@@ -60,40 +58,32 @@ export default function Login() {
   }
 
   return (
-    <main className="relative flex min-h-svh items-center justify-center overflow-hidden bg-crema px-4 py-10">
-      <img src={flor} alt="" aria-hidden className="pointer-events-none absolute -top-10 -right-10 size-56 opacity-70" />
-      <img src={flor} alt="" aria-hidden className="pointer-events-none absolute -bottom-12 -left-12 size-40 opacity-40" />
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ type: 'spring', stiffness: 260, damping: 24 }}
-        className="relative w-full max-w-md rounded-3xl border border-border bg-white p-8 shadow-[0_1px_2px_rgba(33,19,13,0.06),0_24px_60px_rgba(33,19,13,0.08)]"
-      >
-        <img src={logo} alt="Ecología Misiones" className="h-12 w-auto" />
-        <span className="mt-8 block text-xs font-semibold tracking-[0.1em] text-rosa-600 uppercase">ECOtrámites · Personal del Ministerio</span>
-        <h1 className="mt-1 text-2xl font-medium text-verde-800">{formas?.loginEcodatos === false ? 'Ingrese desde ECOportal' : 'Ingrese con su usuario'}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Los accesos salen de sus áreas en Ecodatos.</p>
+    <Ingreso
+      frase={<>Trámites y pagos en <span>un solo lugar</span>.</>}
+      detalle="Panel del personal del Ministerio de Ecología para revisar solicitudes y emitir certificados."
+    >
+      <div>
+        <h2>{formas?.loginEcodatos === false ? 'Ingresá desde ECOportal' : 'Ingresar'}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Los accesos salen de tus áreas en Ecodatos.</p>
+      </div>
 
-        {!supabaseConfigurado && (
-          <p className="mt-6 rounded-lg bg-aviso/10 px-4 py-3 text-sm text-aviso">
-            Falta configurar VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en el .env.
-          </p>
-        )}
+      {!supabaseConfigurado && (
+        <p className="eco-aviso text-sm">Falta configurar VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en el .env.</p>
+      )}
 
-        <IngresoPortal formas={formas} />
-        {formas?.loginEcodatos !== false && (
-        <form className="mt-6 flex flex-col gap-4" onSubmit={enviar}>
-          <FloatingInput label="Mail" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} labelClassName="bg-white" className={campo} />
-          <FloatingInput label="Contraseña" type="password" autoComplete="current-password" required value={clave} onChange={(e) => setClave(e.target.value)} labelClassName="bg-white" className={campo} />
-          {error && <p role="alert" className="rounded-lg bg-destructive/8 px-4 py-3 text-sm text-destructive">{error}</p>}
-          <Button type="submit" size="lg" className="h-12 rounded-full" disabled={ocupado || !supabaseConfigurado}>
+      <IngresoPortal formas={formas} />
+      {formas?.loginEcodatos !== false && (
+        <form className="flex flex-col gap-4" onSubmit={enviar}>
+          <FloatingInput label="Correo electrónico" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} className={campo} />
+          <FloatingInput label="Contraseña" type="password" autoComplete="current-password" required value={clave} onChange={(e) => setClave(e.target.value)} className={campo} />
+          {error && <p role="alert" className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>}
+          <Button type="submit" size="lg" className="h-11" disabled={ocupado || !supabaseConfigurado}>
             {ocupado ? <Loader2 className="animate-spin" /> : <LogIn />}
             Ingresar
           </Button>
         </form>
-        )}
-        {formas?.loginEcodatos !== false && <p className="mt-6 text-xs text-muted-foreground">La contraseña de Ecodatos se recupera desde Ecodatos.</p>}
-      </motion.div>
-    </main>
+      )}
+      {formas?.loginEcodatos !== false && <p className="text-xs text-muted-foreground">La contraseña de Ecodatos se recupera desde Ecodatos.</p>}
+    </Ingreso>
   );
 }

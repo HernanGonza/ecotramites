@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from '@botonera/marca/iconos';
 import { useLocation, useNavigate, type RelativeRoutingType } from 'react-router-dom';
 
 /**

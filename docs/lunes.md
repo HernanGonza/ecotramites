@@ -32,7 +32,7 @@ runner no repite las ya aplicadas. Lo que no se pudo probar acá es el servidor 
 Las que tocan `public` solo **agregan** (tablas/funciones/área nuevas). La única que cambia algo existente de Ecodatos es la
 0010 (columna/trigger sobre `fitosanitarios_domisanitarios`). `pagos` es nuevo y se puede cambiar libremente.
 
-Después: `select count(*) from pagos._migraciones;` debe dar **23**, y la API arranca (si falta alguna, no arranca y lo dice).
+Después: `select count(*) from pagos._migraciones;` debe dar **26**, y la API arranca (si falta alguna, no arranca y lo dice).
 
 ## 3. Ecodatos (a mano, desde su plataforma)
 - Crear los formularios **`registro_consultores`** y **`registro_reservas_privadas`** (hoy los admin ven todos los paneles;
@@ -66,7 +66,7 @@ con reconfirmación, retorno, conciliación diaria, alertas en Estado del sistem
 5. Todas las migraciones aplicadas.
 
 ## 8. Después de migrar: verificar
-- Pantalla **Estado** del sistema sin alertas rojas; "Migraciones aplicadas 23 de 23".
+- Pantalla **Estado** del sistema sin alertas rojas; "Migraciones aplicadas 26 de 26".
 - Entrar a cada panel con un usuario real (admin y uno de Recaudaciones).
 - Apagar y encender un módulo desde el sistema y ver que desaparece de la página pública.
 - Recorrer las pantallas en el navegador: **solo se probó compilando y contra la API**.

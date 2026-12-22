@@ -8,6 +8,8 @@ import {
   estadosEditables,
   requisitosDeTipo,
   requisitosPendientes,
+  expandirRequisitos,
+  itemsDeCertificado,
   mensajesPendientes,
   type CalculoMonto,
   type ConfigSolicitud,
@@ -17,8 +19,10 @@ import {
   type ObservacionSolicitud,
   type SolicitudPublica,
   type TipoSolicitudPublico,
+  type TipoSolicitud,
 } from '@botonera/shared';
 import { pool } from '../../db.js';
+import { certificadosDeSolicitud } from './titulares.js';
 import { ordenesPendientes } from '../../core/pagos-online.js';
 import { enviarCorreo, plantilla } from '../../core/correo.js';
 import { emailCanonico } from '../../core/verificacion.js';
@@ -54,19 +58,20 @@ export interface FilaSolicitud {
   resuelta_por_email: string | null;
   aprobacion_vence: string | null;
   motivo_rechazo: string | null;
-  tipo_solicitud: 'alta' | 'renovacion';
+  tipo_solicitud: 'alta' | 'renovacion' | 'modificacion';
   email_canonico: string | null;
   /** Referencias a Ecodatos (sin FK entre esquemas). */
   titular_id: string | null;
   registro_id: string | null;
   renueva_certificado_id: string | null;
+  modifica_certificado_id: string | null;
   certificado_id: string | null;
   vinculo_id: number | null;
   created_at: Date;
   updated_at: Date;
 }
 
-interface ConfigModuloFito {
+export interface ConfigModuloFito {
   solicitud: ConfigSolicitud;
   monto: CalculoMonto;
 }
@@ -103,9 +108,37 @@ export async function tipoPublico(config: ConfigModuloFito, slug: string): Promi
     slug: tipo.slug,
     nombre: tipo.nombre,
     descripcion: tipo.descripcion ?? null,
+    unidad: tipo.unidad ?? null,
     requisitos: requisitosDeTipo(config.solicitud, tipo),
-    importeCentavos: await importeDeTipo(config.monto, tipo.slug),
+    // Con una sola tasa posible se muestra en la portada; en expendedores todas las actividades arrancan iguales.
+    importeCentavos: await importeDeTipo(config.monto, slugDeMuestra(tipo)),
   };
+}
+
+function slugDeMuestra(t: TipoSolicitud): string {
+  const regla = t.certificados;
+  if (regla.por !== 'opcion') return regla.slug;
+  return t.requisitos.find((r) => r.clave === regla.clave)?.elecciones?.[0]?.valor ?? '';
+}
+
+export function definicionDeTipo(config: ConfigModuloFito, slug: string): { tipo: TipoSolicitud; definicion: ReturnType<typeof requisitosDeTipo> } {
+  const tipo = config.solicitud.tipos.find((t) => t.slug === slug);
+  if (!tipo) throw new ErrorSolicitud(400, 'Ese tipo de certificado no existe.');
+  return { tipo, definicion: requisitosDeTipo(config.solicitud, tipo) };
+}
+
+/** Los requisitos concretos de una solicitud, según lo que tiene cargado. */
+export function requisitosDeSolicitud(config: ConfigModuloFito, s: Pick<FilaSolicitud, 'tipo' | 'datos' | 'tipo_solicitud'>) {
+  return expandirRequisitos(definicionDeTipo(config, s.tipo).definicion, s.datos, s.tipo_solicitud === 'renovacion');
+}
+
+/** Un renglón por certificado con su tasa, y el total (null si falta alguna tarifa o no hay nada elegido). */
+export async function lineasDeSolicitud(config: ConfigModuloFito, s: Pick<FilaSolicitud, 'tipo' | 'datos'>) {
+  const { tipo, definicion } = definicionDeTipo(config, s.tipo);
+  const items = itemsDeCertificado({ ...tipo, requisitos: definicion }, s.datos);
+  const lineas = await Promise.all(items.map(async (i) => ({ nombre: i.nombre, importeCentavos: await importeDeTipo(config.monto, i.slug) })));
+  const completas = lineas.length > 0 && lineas.every((l) => !!l.importeCentavos);
+  return { lineas, importeCentavos: completas ? lineas.reduce((a, l) => a + l.importeCentavos!, 0) : null };
 }
 
 // --- Enlace privado y sesión ---------------------------------------------------------------------
@@ -145,7 +178,7 @@ export const sqlEstadoEfectivo = (alias = '') =>
  * contra la fecha del servidor: una aprobación con el plazo de pago vencido no admite enlace aunque
  * su estado guardado siga siendo `aprobada` (el estado `vencida` se guarda recién cuando alguien la abre).
  */
-export const SQL_ADMITE_ENLACE = `estado not in ('rechazada','vencida') and not (estado = 'aprobada' and aprobacion_vence < ${SQL_HOY})`;
+export const SQL_ADMITE_ENLACE = `estado not in ('rechazada','vencida','cancelada') and not (estado = 'aprobada' and aprobacion_vence < ${SQL_HOY})`;
 /** "En curso": admite enlace y todavía no se emitió el certificado (es lo que se lista al iniciar otra). */
 export const SQL_EN_CURSO = `${SQL_ADMITE_ENLACE} and estado <> 'emitida'`;
 
@@ -220,12 +253,15 @@ export interface ContextoCliente {
 }
 
 /** Abre una sesión para la solicitud y devuelve el valor de la cookie. Cierra las sesiones anteriores de esa solicitud. */
-export async function abrirSesion(solicitudId: string, ctx: ContextoCliente = {}, db: Pick<PoolClient, 'query'> = pool): Promise<string> {
+export async function abrirSesion(solicitudId: string, ctx: ContextoCliente = {}, db: Pick<PoolClient, 'query'> = pool, email?: string): Promise<string> {
   const valor = randomBytes(32).toString('base64url');
   await db.query("delete from pagos.fito_sesiones where ultimo_uso < now() - interval '1 day'");
   await db.query('delete from pagos.fito_sesiones where solicitud_id = $1', [solicitudId]);
-  await db.query('insert into pagos.fito_sesiones (solicitud_id, cookie_hash, ip, user_agent) values ($1, $2, $3, $4)', [
+  // Con `email` (verificado con un código) la sesión sirve además para "Mis certificados".
+  await db.query('insert into pagos.fito_sesiones (solicitud_id, email, email_canonico, cookie_hash, ip, user_agent) values ($1, $2, $3, $4, $5, $6)', [
     solicitudId,
+    email ?? null,
+    email ? emailCanonico(email) : null,
     hashToken(valor),
     ctx.ip ?? null,
     (ctx.userAgent ?? '').slice(0, 300) || null,
@@ -236,7 +272,7 @@ export async function abrirSesion(solicitudId: string, ctx: ContextoCliente = {}
 export type ResultadoCanje = { cookie: string } | { motivo: 'usado'; usadoEn: Date } | { motivo: 'invalido' };
 
 /** Canjea un enlace (una sola vez). Si no vale, dice si ya se había usado (y cuándo) o si es inválido/vencido. */
-export async function canjearEnlace(token: string, ctx: ContextoCliente = {}): Promise<ResultadoCanje> {
+export async function canjearEnlace(token: string, ctx: ContextoCliente = {}, yaVerificado?: string): Promise<ResultadoCanje> {
   if (!tokenConFormato(token)) return { motivo: 'invalido' };
   const cookie = await enTransaccion(async (client) => {
     const { rows } = await client.query<{ solicitud_id: string }>(
@@ -244,7 +280,12 @@ export async function canjearEnlace(token: string, ctx: ContextoCliente = {}): P
         where token_hash = $1 and usado_en is null and expira_en > now() returning solicitud_id`,
       [hashToken(token)],
     );
-    return rows[0] ? abrirSesion(rows[0].solicitud_id, ctx, client) : null;
+    if (!rows[0]) return null;
+    // Si este navegador ya había probado ese mismo mail, no lo pierde al abrir el enlace.
+    const { rows: propia } = yaVerificado
+      ? await client.query('select 1 from pagos.fito_solicitudes where id = $1 and email_canonico = $2', [rows[0].solicitud_id, emailCanonico(yaVerificado)])
+      : { rows: [] };
+    return abrirSesion(rows[0].solicitud_id, ctx, client, propia.length ? yaVerificado : undefined);
   });
   if (cookie) return { cookie };
   // La única señal que tiene la persona de que alguien más usó un enlace reenviado es saber cuándo se usó.
@@ -289,14 +330,15 @@ export interface PersonaSesion {
 }
 
 /**
- * La persona (mail) de una sesión de PERSONA vigente: la que se abre con un código enviado a la casilla. La sesión de un
- * enlace es solo de su solicitud (un mail reenviado no da acceso a lo demás). La renueva por inactividad. Null si no hay.
+ * La persona (mail) de una sesión vigente abierta con un código enviado a la casilla (para "Mis certificados" o para
+ * iniciar o seguir una solicitud). La sesión de un enlace es solo de su solicitud (un mail reenviado no da acceso a lo
+ * demás): no guarda el mail. La renueva por inactividad. Null si no hay.
  */
 export async function personaPorSesion(cookie: string): Promise<PersonaSesion | null> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(cookie)) return null;
   const { rows } = await pool.query<{ email: string }>(
     `update pagos.fito_sesiones set ultimo_uso = now()
-      where cookie_hash = $1 and solicitud_id is null
+      where cookie_hash = $1 and email_canonico is not null
         and ultimo_uso > now() - make_interval(mins => $2)
         and created_at > now() - make_interval(mins => $3)
       returning email`,
@@ -330,7 +372,7 @@ export async function cerrarSesion(cookie: string) {
 
 const columnas = `id, numero, tipo, estado, email, datos, revisor_id, revisor_nombre, revisor_email, tomada_en, enviada_en,
   resuelta_en, resuelta_por_id, resuelta_por_nombre, resuelta_por_email, aprobacion_vence::text, motivo_rechazo,
-  tipo_solicitud, email_canonico, titular_id, registro_id, renueva_certificado_id, certificado_id, vinculo_id, created_at, updated_at`;
+  tipo_solicitud, email_canonico, titular_id, registro_id, renueva_certificado_id, modifica_certificado_id, certificado_id, vinculo_id, created_at, updated_at`;
 
 /** Si la aprobación venció sin pago, la solicitud pasa a `vencida` al leerla. */
 async function aplicarVencimiento(s: FilaSolicitud): Promise<FilaSolicitud> {
@@ -403,11 +445,11 @@ export async function documentos(id: string, { incluirReemplazados = false } = {
  * Se usa al enviar y al aprobar, dentro de la transacción y con la fila bloqueada: es la misma regla que ve el formulario
  * (requisitosPendientes de packages/shared) y que, como última barrera, vuelve a exigir Postgres (migración 0019).
  */
-export async function requisitosFaltantes(s: Pick<FilaSolicitud, "id" | "tipo" | "datos">): Promise<{ claves: string[]; mensajes: string[]; texto: string }> {
-  const tipo = await tipoPublico(await configModulo(), s.tipo);
+export async function requisitosFaltantes(s: Pick<FilaSolicitud, "id" | "tipo" | "datos" | "tipo_solicitud">): Promise<{ claves: string[]; mensajes: string[]; texto: string }> {
+  const requisitos = requisitosDeSolicitud(await configModulo(), s);
   const docs = await documentos(s.id);
   const m = mensajesPendientes(
-    tipo.requisitos,
+    requisitos,
     s.datos,
     docs.map((d) => d.requisito),
     docs.filter((d) => !d.vence_en).map((d) => d.requisito),
@@ -462,14 +504,23 @@ export async function historial(id: string, { conEmail = false } = {}): Promise<
 /** Lo que ve la persona con su enlace (y la base del detalle del panel). */
 export async function solicitudPublica(s: FilaSolicitud): Promise<SolicitudPublica> {
   const config = await configModulo();
-  const [tipo, docs, obs, hist] = await Promise.all([tipoPublico(config, s.tipo), documentos(s.id), observaciones(s.id), historial(s.id)]);
+  const [base, docs, obs, hist, cobro, certificados] = await Promise.all([
+    tipoPublico(config, s.tipo), documentos(s.id), observaciones(s.id), historial(s.id), lineasDeSolicitud(config, s), certificadosDeSolicitud(s.id),
+  ]);
+  const tipo = { ...base, requisitos: requisitosDeSolicitud(config, s) };
+  // Los documentos de un ítem que después se quitó quedan guardados, pero ya no se muestran.
+  const claves = new Set(tipo.requisitos.map((r) => r.clave));
   return {
     numero: s.numero,
     estado: s.estado,
     email: s.email,
     tipo,
+    definicion: base.requisitos,
+    lineas: cobro.lineas,
+    importeCentavos: cobro.importeCentavos,
+    certificados,
     datos: s.datos,
-    documentos: docs.map(documentoPublico),
+    documentos: docs.filter((d) => claves.has(d.requisito)).map(documentoPublico),
     observaciones: obs,
     historial: hist,
     pendientes: requisitosPendientes(
@@ -481,6 +532,7 @@ export async function solicitudPublica(s: FilaSolicitud): Promise<SolicitudPubli
     puedeEditar: estadosEditables.includes(s.estado),
     tipoSolicitud: s.tipo_solicitud,
     renuevaCertificadoId: s.renueva_certificado_id,
+    modificaCertificadoId: s.modifica_certificado_id,
     certificadoId: s.certificado_id,
     enviadaEn: s.enviada_en?.toISOString() ?? null,
     aprobacionVence: s.aprobacion_vence,
@@ -514,8 +566,8 @@ export async function cambiarEstado(
       where id = $1`,
     [s.id, nuevo, ...Object.values(extra)],
   );
-  // Rechazada o vencida: el enlace ya no sirve para nada, no hace falta que siga vigente.
-  if (nuevo === 'rechazada' || nuevo === 'vencida') {
+  // Rechazada, vencida o cancelada: el enlace ya no sirve para nada, no hace falta que siga vigente.
+  if (nuevo === 'rechazada' || nuevo === 'vencida' || nuevo === 'cancelada') {
     await client.query('update pagos.fito_enlaces set expira_en = now() where solicitud_id = $1 and expira_en > now()', [s.id]);
   }
   await client.query(
