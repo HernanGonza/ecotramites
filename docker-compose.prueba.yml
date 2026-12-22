@@ -16,7 +16,8 @@ services:
       PERMITIR_PRUEBA_EN_DOMINIO_REAL: ${PERMITIR_PRUEBA_EN_DOMINIO_REAL:-}
       # mock = botón "Pagar (simulado)". macroclick = checkout del banco (con credenciales sandbox en el .env).
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
-      EMISION_SIMULADA: "1"
+      # 1 = pago simulado y emisión sin pagar (solo demostración). 0 al probar el checkout del banco.
+      EMISION_SIMULADA: ${EMISION_SIMULADA:-1}
       MAIL_PROVIDER: consola
       MAIL_BUZON_ARCHIVO: /data/mail/mails.jsonl
     volumes:
