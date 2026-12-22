@@ -99,10 +99,18 @@ export async function usuarioPorEmail(email: string): Promise<{ id: string; emai
     return rows.length === 1 ? rows[0] : null;
   }
   const ahora = Date.now();
-  const coinciden = (await usuariosAuth()).filter(
-    (u) => (u.email ?? '').toLowerCase() === buscado && !u.deleted_at && !(u.banned_until && new Date(u.banned_until).getTime() > ahora),
-  );
-  return coinciden.length === 1 ? { id: coinciden[0].id, email: (coinciden[0].email ?? '').toLowerCase() } : null;
+  const vigente = (u: UsuarioAuth) => !u.deleted_at && !(u.banned_until && new Date(u.banned_until).getTime() > ahora);
+  // Rápido: el perfil por correo y la cuenta por id (el portal espera la respuesta solo 3 segundos).
+  const perfiles = await pedir<{ id: string; email: string | null }[]>(`/rest/v1/profiles?select=id,email&email=ilike.${encodeURIComponent(buscado.replace(/[%*_]/g, ''))}&limit=3`);
+  const exactos = perfiles.filter((p) => (p.email ?? '').toLowerCase() === buscado);
+  if (exactos.length > 1) return null;
+  if (exactos.length === 1) {
+    const cuenta = await pedir<UsuarioAuth>(`/auth/v1/admin/users/${encodeURIComponent(exactos[0].id)}`).catch(() => null);
+    return cuenta && vigente(cuenta) ? { id: cuenta.id, email: buscado } : null;
+  }
+  // Sin perfil con ese correo: se recorre la lista de cuentas (lento, pero solo en este caso).
+  const coinciden = (await usuariosAuth()).filter((u) => (u.email ?? '').toLowerCase() === buscado && vigente(u));
+  return coinciden.length === 1 ? { id: coinciden[0].id, email: buscado } : null;
 }
 
 // --- Permisos de una persona --------------------------------------------------------------------------------
