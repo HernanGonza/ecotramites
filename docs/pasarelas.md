@@ -42,7 +42,7 @@ PAGOS_<CUENTA>_SECRET_KEY=                    # la devuelve POST /sesion; clave 
 PAGOS_<CUENTA>_SUCURSAL=0000000000
 PAGOS_<CUENTA>_WEBHOOK_TOKEN=                 # va en la URL del aviso; generar uno distinto por cuenta
 ```
-Nunca se loguean `guid`, `frase` ni `secretKey`. Cuentas hoy: FITOSANITARIO (sucursal 61645, "Casa Central", caja `DEFAULT`
+Nunca se loguean `guid`, `frase` ni `secretKey`. Cuentas hoy: FITOSANITARIO (sucursal "Casa Central", caja `DEFAULT`; **`PAGOS_<CUENTA>_SUCURSAL` es el NÚMERO de sucursal que muestra el panel del banco en `Sucursal/Index` (`0000000000`), no su ID interno `61645`: con otro valor el checkout da error 500**
 en mayúsculas) y FORESTAL, cada una con credenciales propias. `PAYMENT_PROVIDER` sigue en `mock`.
 
 ## Formulario (modalidad escrita)

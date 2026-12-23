@@ -246,7 +246,7 @@ export default function Fitosanitarios() {
             <p className="mt-1 text-muted-foreground">
               No hace falta crear una cuenta. Te mandamos un código para confirmar que el mail es tuyo; ahí te van a llegar las novedades y el enlace para seguir la solicitud.
             </p>
-            <form className="mt-6 flex max-w-2xl flex-col gap-3 sm:flex-row" onSubmit={pedirCodigo}>
+            <form className="mt-6 flex max-w-2xl flex-col gap-3 sm:flex-row sm:items-end" onSubmit={pedirCodigo}>
               <div className="flex-1">
                 <FloatingInput label="Mail" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} labelClassName="bg-card" className={inputClase} />
               </div>
@@ -270,7 +270,7 @@ export default function Fitosanitarios() {
             <p className="mt-1 text-muted-foreground">
               Te mandamos un código de 6 números a <strong className="text-foreground">{email}</strong>. Vence en 15 minutos. Si no lo ves, buscá en spam.
             </p>
-            <form className="mt-6 flex max-w-2xl flex-col gap-3 sm:flex-row" onSubmit={crear}>
+            <form className="mt-6 flex max-w-2xl flex-col gap-3 sm:flex-row sm:items-end" onSubmit={crear}>
               <div className="flex-1">
                 <FloatingInput
                   label="Código"

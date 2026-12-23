@@ -73,7 +73,7 @@ function Ingreso({ alEntrar }: { alEntrar: () => void }) {
           ? 'Te mandamos un código para confirmar que el mail es tuyo. Vas a ver tus solicitudes y los certificados de los titulares a los que tu mail está vinculado.'
           : <>Te mandamos un código de 6 números a <strong className="text-foreground">{email}</strong>. Vence en 15 minutos.</>}
       </p>
-      <form className="mt-6 flex max-w-2xl flex-col gap-3 sm:flex-row" onSubmit={paso === 'mail' ? pedir : entrar}>
+      <form className="mt-6 flex max-w-2xl flex-col gap-3 sm:flex-row sm:items-end" onSubmit={paso === 'mail' ? pedir : entrar}>
         <div className="flex-1">
           {paso === 'mail' ? (
             <FloatingInput label="Mail" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} labelClassName="bg-card" className="h-12 bg-card text-base" />
