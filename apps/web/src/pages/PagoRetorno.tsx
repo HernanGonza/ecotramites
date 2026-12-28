@@ -117,45 +117,52 @@ export default function PagoRetorno() {
     };
   })();
 
+  // Con certificados: el mensaje a la izquierda y la lista a la derecha (en pantallas anchas). Sin lista, todo centrado.
+  const conLista = !!certificados && certificados.length > 0;
+
   return (
-    <Marco ajustada>
-      <main className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col items-center px-4 py-4 text-center sm:py-6">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
-          <ver.Icono className="size-6" aria-hidden="true" />
-        </span>
-        <h1 role="status" className="mt-3 text-2xl leading-tight font-medium tracking-tight text-foreground sm:text-3xl">{ver.titulo}</h1>
-        <p className="mt-2 text-muted-foreground">{ver.texto}</p>
-        {certificados && certificados.length > 0 && (
-          <ul className="mt-4 min-h-24 w-full space-y-3 overflow-y-auto text-left" aria-label="Certificados de este pago">
-            {certificados.map((c) => (
-              <li key={c.id} className="rounded-lg border border-border bg-card p-4">
-                <p className="font-medium text-foreground">{c.numero}</p>
-                <p className="text-sm text-muted-foreground">
-                  Solicitud {c.solicitud} · vigente hasta el {fechaCorta(c.venceEn)}
-                  {c.detalle ? ` · ${c.detalle}` : ''}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button asChild size="sm" className="rounded-lg">
-                    <a href={urlPdf(c.id)} target="_blank" rel="noopener">
-                      <Eye className="size-4" /> Ver
-                    </a>
-                  </Button>
-                  <Button asChild size="sm" variant="outline" className="rounded-lg">
-                    <a href={urlPdf(c.id, true)} download={`${c.numero}.pdf`}>
-                      <Download className="size-4" /> Descargar
-                    </a>
-                  </Button>
-                  <Button size="sm" variant="outline" className="rounded-lg" onClick={() => imprimirPdf(urlPdf(c.id))}>
-                    <Printer className="size-4" /> Imprimir
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        <Button asChild className="mt-4 shrink-0 rounded-lg">
-          <Link to="/">Volver al inicio</Link>
-        </Button>
+    <Marco>
+      <main className="mx-auto w-full max-w-7xl px-6 py-8 sm:px-10 lg:py-12">
+        <div className={conLista ? 'grid items-center gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-16' : 'mx-auto max-w-2xl'}>
+          <div className={`flex flex-col items-center text-center ${conLista ? 'lg:items-start lg:text-left' : ''}`}>
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
+              <ver.Icono className="size-6" aria-hidden="true" />
+            </span>
+            <h1 role="status" className="mt-3 text-2xl leading-tight font-medium tracking-tight text-foreground sm:text-3xl">{ver.titulo}</h1>
+            <p className="mt-2 text-muted-foreground">{ver.texto}</p>
+            <Button asChild className="mt-5 rounded-lg">
+              <Link to="/">Volver al inicio</Link>
+            </Button>
+          </div>
+          {conLista && (
+            <ul className="w-full space-y-3 text-left" aria-label="Certificados de este pago">
+              {certificados.map((c) => (
+                <li key={c.id} className="rounded-lg border border-border bg-card p-4">
+                  <p className="font-medium text-foreground">{c.numero}</p>
+                  <p className="text-sm text-muted-foreground">
+                    Solicitud {c.solicitud} · vigente hasta el {fechaCorta(c.venceEn)}
+                    {c.detalle ? ` · ${c.detalle}` : ''}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button asChild size="sm" className="rounded-lg">
+                      <a href={urlPdf(c.id)} target="_blank" rel="noopener">
+                        <Eye className="size-4" /> Ver
+                      </a>
+                    </Button>
+                    <Button asChild size="sm" variant="outline" className="rounded-lg">
+                      <a href={urlPdf(c.id, true)} download={`${c.numero}.pdf`}>
+                        <Download className="size-4" /> Descargar
+                      </a>
+                    </Button>
+                    <Button size="sm" variant="outline" className="rounded-lg" onClick={() => imprimirPdf(urlPdf(c.id))}>
+                      <Printer className="size-4" /> Imprimir
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </main>
     </Marco>
   );

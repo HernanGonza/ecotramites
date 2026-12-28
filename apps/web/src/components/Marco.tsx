@@ -6,18 +6,10 @@ import AvisoSesion from './AvisoSesion';
 import Logo from '@botonera/marca/Logo';
 import Pie from '@botonera/marca/Pie';
 
-/**
- * Encabezado y pie comunes a la botonera y a todos los trámites.
- * `ajustada`: la página ocupa exactamente la ventana (sin scroll de página) y el pie va más bajo; lo que sobra del
- * contenido scrollea adentro. Para pantallas cortas, como la de vuelta del banco.
- */
-export default function Marco({ children, ajustada = false }: { children: ReactNode; ajustada?: boolean }) {
+/** Encabezado y pie comunes a la botonera y a todos los trámites. */
+export default function Marco({ children }: { children: ReactNode }) {
   return (
-    <div
-      className={`flex flex-col bg-background font-marca text-foreground ${
-        ajustada ? 'h-svh [&_.eco-pie]:mt-0 [&_.eco-pie__contenido]:py-3' : 'min-h-svh'
-      }`}
-    >
+    <div className="flex min-h-svh flex-col bg-background font-marca text-foreground">
       <AvisoPublico />
       <AvisoCookies />
       <header className="eco-cabecera print:hidden">
@@ -30,7 +22,7 @@ export default function Marco({ children, ajustada = false }: { children: ReactN
         </span>
       </header>
 
-      <div className={ajustada ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : 'flex-1'}>{children}</div>
+      <div className="flex-1">{children}</div>
       <AvisoSesion />
 
       <Pie>
