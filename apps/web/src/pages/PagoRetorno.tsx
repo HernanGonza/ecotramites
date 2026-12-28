@@ -2,9 +2,32 @@
 // que tiene nuestra base (la confirmación la hace el aviso del banco, reconfirmado con el banco).
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CircleAlert, CircleCheck, Clock } from '@botonera/marca/iconos';
+import { CircleAlert, CircleCheck, Clock, Download, Eye, Printer } from '@botonera/marca/iconos';
 import { Button } from '@/components/ui/button';
 import Marco from '../components/Marco';
+
+interface CertificadoPagado {
+  id: string;
+  numero: string;
+  solicitud: string;
+  venceEn: string;
+  detalle: string;
+}
+
+const fechaCorta = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** Imprime un PDF sin sacar a la persona de la página: lo carga en un marco invisible y llama a imprimir. */
+function imprimirPdf(url: string) {
+  const marco = document.createElement('iframe');
+  marco.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  marco.onload = () => {
+    marco.contentWindow?.focus();
+    marco.contentWindow?.print();
+  };
+  marco.src = url;
+  document.body.appendChild(marco);
+  setTimeout(() => marco.remove(), 5 * 60_000);
+}
 
 type Estado = 'consultando' | 'pendiente' | 'pagada' | 'rechazada' | 'en_revision' | 'desconocida';
 const API = import.meta.env.VITE_API_BASE ?? '/api';
@@ -15,6 +38,9 @@ export default function PagoRetorno() {
   const ref = q.get('ref') ?? '';
   const cancelado = q.get('r') === 'cancelado';
   const [estado, setEstado] = useState<Estado>('consultando');
+  const [modulo, setModulo] = useState('');
+  // undefined: todavía no se pidieron; null: no se pudieron mostrar (sesión vencida, otro módulo): queda el texto de siempre.
+  const [certificados, setCertificados] = useState<CertificadoPagado[] | null | undefined>(undefined);
 
   useEffect(() => {
     const anterior = document.title;
@@ -33,8 +59,11 @@ export default function PagoRetorno() {
         const r = await fetch(`${API}/pagos/orden/${encodeURIComponent(ref)}/estado`);
         if (!vivo) return;
         if (r.status === 404) return setEstado('desconocida');
-        const { estado: e } = (await r.json()) as { estado: string };
-        if (e === 'pagada') return setEstado('pagada');
+        const { estado: e, modulo: m } = (await r.json()) as { estado: string; modulo?: string | null };
+        if (e === 'pagada') {
+          setModulo(m ?? '');
+          return setEstado('pagada');
+        }
         if (e === 'rechazada' || e === 'anulada' || e === 'vencida') return setEstado('rechazada');
         if (e === 'en_revision') return setEstado('en_revision');
         setEstado('pendiente');
@@ -49,8 +78,25 @@ export default function PagoRetorno() {
     };
   }, [ref]);
 
+  // Con el pago confirmado, se muestran los certificados que acaba de pagar para verlos, descargarlos o imprimirlos.
+  useEffect(() => {
+    if (estado !== 'pagada' || modulo !== 'fitosanitarios') return;
+    let vivo = true;
+    fetch(`${API}/fitosanitarios/pago/${encodeURIComponent(ref)}/certificados`, { credentials: 'same-origin' })
+      .then(async (r) => {
+        const lista = r.ok ? ((await r.json()) as { certificados: CertificadoPagado[] }).certificados : [];
+        if (vivo) setCertificados(lista.length ? lista : null);
+      })
+      .catch(() => vivo && setCertificados(null));
+    return () => {
+      vivo = false;
+    };
+  }, [estado, modulo, ref]);
+
+  const urlPdf = (id: string, descargar = false) => `${API}/fitosanitarios/pago/${encodeURIComponent(ref)}/certificados/${id}/pdf${descargar ? '?descargar=1' : ''}`;
+
   const ver = (() => {
-    if (estado === 'pagada') return { Icono: CircleCheck, titulo: 'Recibimos tu pago', texto: 'Tu pago fue confirmado. Te enviamos un mail con el certificado; también podés descargarlo entrando con tu mail a "Mis certificados" del trámite.' };
+    if (estado === 'pagada') return { Icono: CircleCheck, titulo: 'Recibimos tu pago', texto: certificados?.length ? `Tu pago fue confirmado. ${certificados.length === 1 ? 'Este es tu certificado' : 'Estos son tus certificados'}: podés verlos, descargarlos o imprimirlos ahora. También te los enviamos por mail y los encontrás entrando con tu mail a "Mis certificados".` : 'Tu pago fue confirmado. Te enviamos un mail con el certificado; también podés descargarlo entrando con tu mail a "Mis certificados" del trámite.' };
     if (estado === 'en_revision') return { Icono: Clock, titulo: 'Su pago está en revisión', texto: 'El banco informó un movimiento que todavía no pudimos completar de forma automática. No vuelva a pagar: Recaudaciones lo va a revisar.' };
     if (estado === 'rechazada' || (cancelado && estado !== 'consultando' && estado !== 'pendiente')) return { Icono: CircleAlert, titulo: 'El pago no se completó', texto: 'El banco no confirmó ningún cobro. Puede volver a intentarlo entrando a su solicitud con su correo. Si se le descontó el importe, no pague de nuevo y comuníquese con Recaudaciones.' };
     if (estado === 'desconocida') return { Icono: CircleAlert, titulo: 'No encontramos ese pago', texto: 'Revisá el enlace o entrá a tu solicitud con tu mail para ver cómo quedó.' };
@@ -71,6 +117,34 @@ export default function PagoRetorno() {
         </span>
         <h1 role="status" className="mt-6 text-3xl leading-tight font-medium tracking-tight text-foreground sm:text-4xl">{ver.titulo}</h1>
         <p className="mt-4 text-muted-foreground">{ver.texto}</p>
+        {certificados && certificados.length > 0 && (
+          <ul className="mt-8 w-full space-y-3 text-left" aria-label="Certificados de este pago">
+            {certificados.map((c) => (
+              <li key={c.id} className="rounded-lg border border-border bg-card p-4">
+                <p className="font-medium text-foreground">{c.numero}</p>
+                <p className="text-sm text-muted-foreground">
+                  Solicitud {c.solicitud} · vigente hasta el {fechaCorta(c.venceEn)}
+                  {c.detalle ? ` · ${c.detalle}` : ''}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button asChild size="sm" className="rounded-lg">
+                    <a href={urlPdf(c.id)} target="_blank" rel="noopener">
+                      <Eye className="size-4" /> Ver
+                    </a>
+                  </Button>
+                  <Button asChild size="sm" variant="outline" className="rounded-lg">
+                    <a href={urlPdf(c.id, true)} download={`${c.numero}.pdf`}>
+                      <Download className="size-4" /> Descargar
+                    </a>
+                  </Button>
+                  <Button size="sm" variant="outline" className="rounded-lg" onClick={() => imprimirPdf(urlPdf(c.id))}>
+                    <Printer className="size-4" /> Imprimir
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
         <Button asChild className="mt-8 rounded-lg">
           <Link to="/">Volver al inicio</Link>
         </Button>

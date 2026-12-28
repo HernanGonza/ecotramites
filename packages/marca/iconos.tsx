@@ -31,6 +31,7 @@ export const Compass = icono('compass');
 export const Cookie = icono('cookie');
 export const CreditCard = icono('credit-card');
 export const Download = icono('download');
+export const Printer = icono('printer');
 export const Plus = icono('plus');
 export const Droplets = icono('droplet');
 export const Eye = icono('eye');

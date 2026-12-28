@@ -13,7 +13,7 @@ import { emailCanonico, emailValido, normalizarEmail, pedirCodigo, verificarCodi
 import { renovacionSinCambios } from './renovaciones.js';
 import { emitirCertificado, pdfDeCertificado, urlVerificacion } from './certificados.js';
 import { registrarPagoSimulado } from '../../core/pago-simulado.js';
-import { ErrorPago, iniciarPago, ordenesPendientes, registrarEnganchePago, revisarPagosPendientes, marcarRevision } from '../../core/pagos-online.js';
+import { ErrorPago, REFERENCIA, iniciarPago, ordenesPendientes, registrarEnganchePago, revisarPagosPendientes, marcarRevision } from '../../core/pagos-online.js';
 import { esRepresentante } from './titulares.js';
 import {
   BUCKET,
@@ -765,6 +765,55 @@ publicoRouter.post('/solicitud/pagar-simulado', conSesion, async (_req, res, nex
       boton: { texto: 'Verificar el certificado', url: urlVerificacion(c.codigoVerificacion) },
     });
     res.json({ ok: true, certificadoId: c.id, numero: c.numero });
+  } catch (e) {
+    next(e);
+  }
+});
+
+/**
+ * Certificados que emitió un pago (la página a la que vuelve el banco los muestra para ver, descargar e imprimir).
+ * Sirve la sesión de la solicitud o la de la persona; solo se ven los de solicitudes de ESE mail.
+ */
+async function certificadosDelPago(req: Request): Promise<{ id: string; numero: string; solicitud: string; venceEn: string; detalle: string }[]> {
+  const ref = String(req.params.ref);
+  const cookie = leerCookie(req);
+  if (!cookie) return [];
+  const s = await solicitudPorSesion(cookie);
+  const p = s ? null : await personaPorSesion(cookie);
+  const canonico = s ? (s.email_canonico ?? emailCanonico(s.email)) : p?.emailCanonico;
+  if (!canonico) throw new ErrorSolicitud(401, 'Tu sesión venció. Entrá con tu mail a "Mis certificados" para ver tus certificados.');
+  if (!REFERENCIA.test(ref)) return [];
+  const { rows } = await pool.query<{ id: string; numero: string; solicitud: string; vence_en: string; tipo_nombre: string | null; etiqueta: string | null }>(
+    `select c.id, c.numero, s.numero as solicitud, c.vence_en::text as vence_en, t.nombre as tipo_nombre, r.objeto_etiqueta as etiqueta
+       from public.fito_certificados c
+       join pagos.fito_solicitudes s on s.id = c.solicitud_id
+       join pagos.ordenes_pago o on o.id = s.orden_id
+       left join public.fitosanitarios_domisanitarios r on r.id = c.registro_id
+       left join public.tipos_fito_domi t on t.id = c.tipo_id
+      where o.referencia_externa = $1 and o.modulo_slug = $2 and o.estado = 'pagada' and s.email_canonico = $3
+      order by c.numero`,
+    [ref, MODULO, canonico],
+  );
+  return rows.map((c) => ({ id: c.id, numero: c.numero, solicitud: c.solicitud, venceEn: c.vence_en, detalle: [c.tipo_nombre, c.etiqueta].filter(Boolean).join(' · ') }));
+}
+
+publicoRouter.get('/pago/:ref/certificados', async (req, res, next) => {
+  try {
+    res.json({ certificados: await certificadosDelPago(req) });
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** PDF de uno de esos certificados. `?descargar=1` lo baja en vez de mostrarlo. */
+publicoRouter.get('/pago/:ref/certificados/:id/pdf', async (req, res, next) => {
+  try {
+    const elegido = (await certificadosDelPago(req)).find((c) => c.id === String(req.params.id));
+    const r = elegido ? await pdfDeCertificado(elegido.id) : null;
+    if (!r) throw new ErrorSolicitud(404, 'El certificado no existe.');
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `${req.query.descargar ? 'attachment' : 'inline'}; filename="${r.numero}.pdf"`);
+    res.send(r.pdf);
   } catch (e) {
     next(e);
   }

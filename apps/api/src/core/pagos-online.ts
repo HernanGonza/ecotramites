@@ -291,6 +291,13 @@ export async function estadoDeReferencia(referencia: string): Promise<string | n
   return rows[0].revision ? 'en_revision' : rows[0].estado;
 }
 
+/** De qué módulo es una orden (la página de retorno lo usa para pedir los certificados al módulo correcto). */
+export async function moduloDeReferencia(referencia: string): Promise<string | null> {
+  if (!REFERENCIA.test(referencia)) return null;
+  const { rows } = await pool.query<{ modulo_slug: string }>('select modulo_slug from pagos.ordenes_pago where referencia_externa = $1', [referencia]);
+  return rows[0]?.modulo_slug ?? null;
+}
+
 // Consultas al banco disparadas por la página de retorno: por orden, una cada 5 s; en total, hasta 120 por minuto (todo el sistema).
 const ultimaConsulta = new Map<string, number>();
 let ventanaGlobal = { desde: 0, n: 0 };

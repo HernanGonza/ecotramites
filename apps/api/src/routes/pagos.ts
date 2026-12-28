@@ -8,7 +8,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { Router, type Request } from 'express';
 import { cuentaDesdeEnv } from '../core/payments/macroclick.js';
 import { esPedidoLocal } from '../core/pago-simulado.js';
-import { REFERENCIA, estadoConfirmando, procesarAviso } from '../core/pagos-online.js';
+import { REFERENCIA, estadoConfirmando, moduloDeReferencia, procesarAviso } from '../core/pagos-online.js';
 
 export const pagosRouter = Router();
 
@@ -69,7 +69,8 @@ pagosRouter.get('/orden/:ref/estado', async (req, res, next) => {
     if (demasiados(req, 'estado', 600)) return void res.status(429).json({ error: 'Demasiados pedidos.' });
     const estado = await estadoConfirmando(String(req.params.ref));
     if (!estado) return void res.status(404).json({ error: 'No encontramos ese pago.' });
-    res.json({ estado });
+    // Con el pago confirmado también se dice de qué módulo es: la página de retorno ahí pide los certificados.
+    res.json(estado === 'pagada' ? { estado, modulo: await moduloDeReferencia(String(req.params.ref)) } : { estado });
   } catch (e) {
     next(e);
   }
