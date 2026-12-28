@@ -119,14 +119,14 @@ export default function PagoRetorno() {
 
   return (
     <Marco>
-      <main className="mx-auto flex max-w-2xl flex-col items-center px-4 py-16 text-center sm:py-24">
-        <span className="flex size-16 items-center justify-center rounded-full bg-secondary text-primary">
-          <ver.Icono className="size-8" aria-hidden="true" />
+      <main className="mx-auto flex max-w-2xl flex-col items-center px-4 py-6 text-center sm:py-8">
+        <span className="flex size-12 items-center justify-center rounded-full bg-secondary text-primary">
+          <ver.Icono className="size-6" aria-hidden="true" />
         </span>
-        <h1 role="status" className="mt-6 text-3xl leading-tight font-medium tracking-tight text-foreground sm:text-4xl">{ver.titulo}</h1>
-        <p className="mt-4 text-muted-foreground">{ver.texto}</p>
+        <h1 role="status" className="mt-3 text-2xl leading-tight font-medium tracking-tight text-foreground sm:text-3xl">{ver.titulo}</h1>
+        <p className="mt-2 text-muted-foreground">{ver.texto}</p>
         {certificados && certificados.length > 0 && (
-          <ul className="mt-8 w-full space-y-3 text-left" aria-label="Certificados de este pago">
+          <ul className="mt-5 w-full space-y-3 text-left" aria-label="Certificados de este pago">
             {certificados.map((c) => (
               <li key={c.id} className="rounded-lg border border-border bg-card p-4">
                 <p className="font-medium text-foreground">{c.numero}</p>
@@ -153,7 +153,7 @@ export default function PagoRetorno() {
             ))}
           </ul>
         )}
-        <Button asChild className="mt-8 rounded-lg">
+        <Button asChild className="mt-5 rounded-lg">
           <Link to="/">Volver al inicio</Link>
         </Button>
       </main>
