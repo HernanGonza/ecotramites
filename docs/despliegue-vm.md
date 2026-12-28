@@ -5,8 +5,7 @@ bandeja de mails, la limpieza de datos y el diagnóstico de `TRUST_PROXY`). Las 
 
 ## Rutas (sin prefijo, desde 2026-12-28)
 Las URLs son `https://ecotramites.ecologia.misiones.gob.ar/` (botonera pública), `/tecnicos/`, `/recaudaciones/`, `/administracion/`,
-`/mail/` (solo modo prueba) y `/api/`. El nginx del contenedor `web` redirige (301) las direcciones viejas `/pagos/...` a las nuevas;
-es temporal y se saca cuando ya nadie las use (un POST, como el aviso del banco, no sobrevive a una redirección).
+`/mail/` (solo modo prueba) y `/api/`. Las direcciones viejas con `/pagos/...` ya no existen (se sacó la redirección temporal el 2026-12-28).
 
 ## Qué cambia respecto del esquema viejo
 | | Viejo (VM de Ecodatos) | VM propia |
