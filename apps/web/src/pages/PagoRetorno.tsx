@@ -96,7 +96,15 @@ export default function PagoRetorno() {
   const urlPdf = (id: string, descargar = false) => `${API}/fitosanitarios/pago/${encodeURIComponent(ref)}/certificados/${id}/pdf${descargar ? '?descargar=1' : ''}`;
 
   const ver = (() => {
-    if (estado === 'pagada') return { Icono: CircleCheck, titulo: 'Recibimos tu pago', texto: certificados?.length ? `Tu pago fue confirmado. ${certificados.length === 1 ? 'Este es tu certificado' : 'Estos son tus certificados'}: podés verlos, descargarlos o imprimirlos ahora. También te los enviamos por mail y los encontrás entrando con tu mail a "Mis certificados".` : 'Tu pago fue confirmado. Te enviamos un mail con el certificado; también podés descargarlo entrando con tu mail a "Mis certificados" del trámite.' };
+    if (estado === 'pagada') {
+      const uno = certificados?.length === 1;
+      const texto = certificados?.length
+        ? uno
+          ? 'Tu pago fue confirmado. Este es tu certificado: podés verlo, descargarlo o imprimirlo ahora. También te lo enviamos por mail y lo encontrás entrando con tu mail a "Mis certificados".'
+          : 'Tu pago fue confirmado. Estos son tus certificados: podés verlos, descargarlos o imprimirlos ahora. También te los enviamos por mail y los encontrás entrando con tu mail a "Mis certificados".'
+        : 'Tu pago fue confirmado. Te enviamos un mail con el certificado; también podés descargarlo entrando con tu mail a "Mis certificados" del trámite.';
+      return { Icono: CircleCheck, titulo: 'Recibimos tu pago', texto };
+    }
     if (estado === 'en_revision') return { Icono: Clock, titulo: 'Su pago está en revisión', texto: 'El banco informó un movimiento que todavía no pudimos completar de forma automática. No vuelva a pagar: Recaudaciones lo va a revisar.' };
     if (estado === 'rechazada' || (cancelado && estado !== 'consultando' && estado !== 'pendiente')) return { Icono: CircleAlert, titulo: 'El pago no se completó', texto: 'El banco no confirmó ningún cobro. Puede volver a intentarlo entrando a su solicitud con su correo. Si se le descontó el importe, no pague de nuevo y comuníquese con Recaudaciones.' };
     if (estado === 'desconocida') return { Icono: CircleAlert, titulo: 'No encontramos ese pago', texto: 'Revisá el enlace o entrá a tu solicitud con tu mail para ver cómo quedó.' };
