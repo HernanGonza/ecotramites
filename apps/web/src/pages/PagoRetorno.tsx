@@ -135,15 +135,15 @@ export default function PagoRetorno() {
             </Button>
           </div>
           {conLista && (
-            <ul className="w-full space-y-3 text-left" aria-label="Certificados de este pago">
+            <ul className="grid w-full content-start gap-4 text-left [grid-template-columns:repeat(auto-fill,minmax(20rem,1fr))]" aria-label="Certificados de este pago">
               {certificados.map((c) => (
-                <li key={c.id} className="rounded-lg border border-border bg-card p-4">
+                <li key={c.id} className="flex flex-col rounded-xl border border-border bg-card p-5 shadow-sm">
                   <p className="font-medium text-foreground">{c.numero}</p>
                   <p className="text-sm text-muted-foreground">
                     Solicitud {c.solicitud} · vigente hasta el {fechaCorta(c.venceEn)}
                     {c.detalle ? ` · ${c.detalle}` : ''}
                   </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="mt-auto flex flex-wrap justify-center gap-2 pt-4">
                     <Button asChild size="sm" className="rounded-lg">
                       <a href={urlPdf(c.id)} target="_blank" rel="noopener">
                         <Eye className="size-4" /> Ver
