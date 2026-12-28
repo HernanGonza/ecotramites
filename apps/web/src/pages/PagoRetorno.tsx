@@ -122,7 +122,7 @@ export default function PagoRetorno() {
 
   return (
     <Marco>
-      <main className="mx-auto w-full max-w-7xl px-6 py-8 sm:px-10 lg:py-12">
+      <main className="w-full px-6 py-8 sm:px-10 lg:px-16 lg:py-12">
         <div className={conLista ? 'grid items-center gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-16' : 'mx-auto max-w-2xl'}>
           <div className={`flex flex-col items-center text-center ${conLista ? 'lg:items-start lg:text-left' : ''}`}>
             <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
