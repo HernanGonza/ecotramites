@@ -53,7 +53,7 @@ Cuatro fronts estáticos + la API: `apps/web` (público), `apps/admin` (Recaudac
 Conviene que `sistema` quede en una dirección no enlazada desde ningún lado.
 
 ## 6. Cron diario (uno por módulo)
-`npm run fitosanitarios:tareas`, `npm run consultores:tareas`, `npm run reservas:tareas` (avisos de vencimiento y limpieza) y, con la pasarela real, **`npm run pagos:conciliar`**, cada 15 minutos (cierra órdenes abandonadas y rescata pagos con aviso perdido; sale con código 1 si el banco no responde; ver `docs/pasarelas.md`).
+`npm run tareas:diarias` (avisos de vencimiento y limpieza de todos los módulos activos; también se pueden correr por separado con `fitosanitarios:tareas`, `consultores:tareas` y `reservas:tareas`) y, con la pasarela real, **`npm run pagos:conciliar`**, cada 15 minutos (cierra órdenes abandonadas y rescata pagos con aviso perdido; sale con código 1 si el banco no responde; ver `docs/pasarelas.md`).
 
 ## 7. Pasarela de pagos (estado real, 2026-11-16)
 Ya está hecho (ver `docs/pasarelas.md`): formulario firmado verificado con un pago real de sandbox, rutas de pagar (por trámite y por lote), aviso del banco

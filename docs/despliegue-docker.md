@@ -46,7 +46,7 @@ typecheck de la API, y en local el circuito aprobada → pago simulado → certi
    `/pagos/tecnicos/`, `/pagos/recaudaciones/` y `/pagos/administracion/` con usuarios reales de Ecodatos.
 6. Verificar `TRUST_PROXY`: la cadena es HAProxy → nginx de ecodatos → nginx de pagos → API (por defecto `3`). Si la IP que ve
    la API es la de un proxy (o se puede falsear `X-Forwarded-For`), corregir. Ver `mails-y-seguridad.md` del módulo de fitosanitarios.
-7. Cron diario en el host: `docker compose exec -T api npm run fitosanitarios:tareas` (idem `consultores:tareas`, `reservas:tareas`) y, con la pasarela real, `docker compose exec -T api npm run pagos:conciliar` (sale con código 1 si el banco no responde). La conciliación, cada 15 minutos.
+7. Cron diario en el host: `docker compose exec -T api npm run tareas:diarias` (todos los módulos activos; también existen `fitosanitarios:tareas`, `consultores:tareas` y `reservas:tareas` por separado) y, con la pasarela real, `docker compose exec -T api npm run pagos:conciliar` (sale con código 1 si el banco no responde). La conciliación, cada 15 minutos.
 
 ## Verificar TRUST_PROXY (medido el 2026-11-16: estaba mal; ahora 2 hasta que el gateway informe la IP)
 Resultado del diagnóstico: conexión directa `172.22.0.3` (nginx de pagos), `X-Forwarded-For: 10.0.0.20, 172.18.0.8` (gateway, nginx de ecodatos). Hay **2 proxies de confianza**, y la IP del cliente no llega: el gateway 10.0.0.20 no la agrega. Por eso `TRUST_PROXY=2` (no falsificable, pero todos figuran como 10.0.0.20) y, cuando el gateway agregue `X-Forwarded-For` (HAProxy: `option forwardfor`), `TRUST_PROXY=3`.

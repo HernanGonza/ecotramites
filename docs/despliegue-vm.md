@@ -52,7 +52,7 @@ La API ya envía por Microsoft Graph (`apps/api/src/core/correo.ts`). Pedir al a
 3. Verificar: `https://ecotramites.ecologia.misiones.gob.ar/api/health`, `/`, e ingresar a `/tecnicos/`,
    `/recaudaciones/` y `/administracion/`.
 4. `TRUST_PROXY`: medir en **Estado del sistema** (ver `docs/despliegue-docker.md`, sección "Verificar TRUST_PROXY").
-5. Cron en el host (ver `docs/despliegue-docker.md` pto. 7): `docker compose exec -T api npm run fitosanitarios:tareas` una vez por día y
+5. Cron en el host (ver `docs/despliegue-docker.md` pto. 7): `docker compose exec -T api npm run tareas:diarias` una vez por día (corre las tareas de TODOS los módulos activos; sale con código 1 si alguno falla) y
    `docker compose exec -T api npm run pagos:conciliar` cada 15 minutos (sale con código 1 si el banco no responde).
 6. Prueba de punta a punta con el sandbox: solicitud → aprobación → pagar → conciliación → certificado y mail.
 

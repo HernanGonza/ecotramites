@@ -13,6 +13,7 @@
     "build": "npm run build -w @botonera/web && npm run build -w @botonera/admin && npm run build -w @botonera/paneles && npm run build -w @botonera/sistema && npm run build -w @botonera/api",
     "migrate": "npm run migrate -w @botonera/api",
     "clave-botonera": "npm run clave-botonera -w @botonera/api",
+    "tareas:diarias": "npm run tareas:diarias -w @botonera/api",
     "fitosanitarios:tareas": "npm run fitosanitarios:tareas -w @botonera/api",
     "consultores:tareas": "npm run consultores:tareas -w @botonera/api",
     "reservas:tareas": "npm run reservas:tareas -w @botonera/api",

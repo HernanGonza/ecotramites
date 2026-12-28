@@ -8,6 +8,7 @@
     "build": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts",
     "migrate": "tsx --env-file-if-exists=../../.env scripts/migrate.ts",
+    "tareas:diarias": "tsx --env-file-if-exists=../../.env src/core/tareas-diarias.ts",
     "fitosanitarios:tareas": "tsx --env-file-if-exists=../../.env src/modules/fitosanitarios/tareas.ts",
     "consultores:tareas": "tsx --env-file-if-exists=../../.env src/modules/consultores/tareas.ts",
     "reservas:tareas": "tsx --env-file-if-exists=../../.env src/modules/reservas/tareas.ts",
