@@ -61,7 +61,7 @@ con reconfirmación, retorno, conciliación diaria, alertas en Estado del sistem
 **Lo que falta para cobrar de verdad** (depende del banco o de ustedes):
 1. Que el banco **habilite la consulta de transacciones** (hoy responde 403): sin eso el sistema no puede confirmar pagos y los deja pendientes a propósito.
 2. En el `.env` del servidor: `PAYMENT_PROVIDER=macroclick`, los datos de cada cuenta (`PAGOS_<CUENTA>_*`, ver `.env.example`), un `WEBHOOK_TOKEN` distinto por cuenta, y `PAGOS_CUENTA_<MODULO>`.
-3. Cargar en el panel del banco la URL de aviso de cada cuenta: `https://<dominio>/pagos/api/pagos/webhook/<CUENTA>/<token>`.
+3. Cargar en el panel del banco la URL de aviso de cada cuenta: `https://<dominio>/api/pagos/webhook/<CUENTA>/<token>`.
 4. Poner `npm run pagos:conciliar` en el cron, cada 15 minutos. En producción, `PAGOS_<CUENTA>_AMBIENTE=produccion`, `URL_POST` https de producción y `SUCURSAL` explícita (si no, la API no arranca).
 5. Todas las migraciones aplicadas.
 

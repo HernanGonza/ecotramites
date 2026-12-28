@@ -3,10 +3,10 @@
 Reemplaza al despliegue de prueba dentro de la VM de Ecodatos (`docs/despliegue-docker.md`, que sigue explicando el modo prueba, la
 bandeja de mails, la limpieza de datos y el diagnóstico de `TRUST_PROXY`). Las imágenes son las mismas, ya probadas allá.
 
-## Decisión: se mantiene el prefijo `/pagos`
-Las URLs quedan `https://ecotramites.ecologia.misiones.gob.ar/pagos/publico/`, `/pagos/tecnicos/`, `/pagos/recaudaciones/`,
-`/pagos/administracion/` y `/pagos/api/`. La raíz del dominio redirige a `/pagos/publico/`. Sacar el prefijo exige recompilar los
-4 fronts con otra base y tocar rutas, QR y el nginx: se puede hacer más adelante, pero no hace falta para salir.
+## Rutas (sin prefijo, desde 2026-12-28)
+Las URLs son `https://ecotramites.ecologia.misiones.gob.ar/` (botonera pública), `/tecnicos/`, `/recaudaciones/`, `/administracion/`,
+`/mail/` (solo modo prueba) y `/api/`. El nginx del contenedor `web` redirige (301) las direcciones viejas `/pagos/...` a las nuevas;
+es temporal y se saca cuando ya nadie las use (un POST, como el aviso del banco, no sobrevive a una redirección).
 
 ## Qué cambia respecto del esquema viejo
 | | Viejo (VM de Ecodatos) | VM propia |
@@ -14,7 +14,7 @@ Las URLs quedan `https://ecotramites.ecologia.misiones.gob.ar/pagos/publico/`, `
 | Quien recibe | nginx de Ecodatos (`location ^~ /pagos/`) | nginx del contenedor `web`, publicado en el puerto 80 de la VM |
 | Compose | `docker-compose.ecodatos.yml` | `docker-compose.vm.yml` |
 | `.env` ejemplo | `.env.ecodatos.example` | `.env.ecotramites.example` |
-| `WEB_URL` | `https://ecodatos…/pagos/publico` | `https://ecotramites…/pagos/publico` |
+| `WEB_URL` | `https://ecodatos…/pagos/publico` | `https://ecotramites.ecologia.misiones.gob.ar` (sin ruta) |
 | Proxies de confianza | nginx Ecodatos + nginx pagos (2) | pfSense/HAProxy + nginx pagos (2, **medir**) |
 | Mails | consola (modo prueba) | Microsoft 365 (`MS_*`, `MAIL_FROM`) |
 
@@ -27,10 +27,10 @@ Las URLs quedan `https://ecotramites.ecologia.misiones.gob.ar/pagos/publico/`, `
    `https://ecodatos.ecologia.misiones.gob.ar` (`VITE_SUPABASE_URL`). Esa API tiene que aceptar el origen
    `https://ecotramites.ecologia.misiones.gob.ar`; si no, el login de los paneles falla con error de CORS. Verificarlo en el primer ingreso.
 4. **Salida a internet de la VM**: `login.microsoftonline.com` y `graph.microsoft.com` (mail), y el banco (`*.asjservicios.com.ar` /
-   `*.macroclickpago.com.ar`, según la cuenta). Entrada: el banco tiene que llegar al aviso (`/pagos/api/pagos/webhook/…`).
+   `*.macroclickpago.com.ar`, según la cuenta). Entrada: el banco tiene que llegar al aviso (`/api/pagos/webhook/…`).
 5. **Banco**: con el dominio fijo, cargar en el panel de cada cuenta la URL de aviso
-   `https://ecotramites.ecologia.misiones.gob.ar/pagos/api/pagos/webhook/<CUENTA>/<token>` y la de retorno
-   (`/pagos/publico/pagar/retorno`). El token es `PAGOS_<CUENTA>_WEBHOOK_TOKEN` del `.env`.
+   `https://ecotramites.ecologia.misiones.gob.ar/api/pagos/webhook/<CUENTA>/<token>` y la de retorno
+   (`/pagar/retorno`). El token es `PAGOS_<CUENTA>_WEBHOOK_TOKEN` del `.env`.
 6. **Migraciones**: las aplica solas el servicio `migrate` (ver la última sección). `select count(*) from pagos._migraciones;` debe dar 27. Referencia de las
    recientes: 0019 y 0022 (solicitud completa), 0020 (consultores y reservas apagados), 0021 (permisos de recaudación), 0023 (ECOportal),
    0025 (cancelar solicitud), 0024 (formularios definitivos de fitosanitarios: **antes** hay que limpiar las solicitudes de prueba con `db/limpieza/`).
@@ -49,8 +49,8 @@ La API ya envía por Microsoft Graph (`apps/api/src/core/correo.ts`). Pedir al a
 ## Pasos
 1. En la VM: Docker + Compose, clonar el repo, `cp .env.ecotramites.example .env` y completarlo (`openssl rand -base64 48` para `VERIFICACION_SECRETO`).
 2. `docker compose up -d --build` y mirar `docker compose logs -f api` (si falta algo, la API lo dice y no arranca).
-3. Verificar: `https://ecotramites.ecologia.misiones.gob.ar/pagos/api/health`, `/pagos/publico/`, e ingresar a `/pagos/tecnicos/`,
-   `/pagos/recaudaciones/` y `/pagos/administracion/`.
+3. Verificar: `https://ecotramites.ecologia.misiones.gob.ar/api/health`, `/`, e ingresar a `/tecnicos/`,
+   `/recaudaciones/` y `/administracion/`.
 4. `TRUST_PROXY`: medir en **Estado del sistema** (ver `docs/despliegue-docker.md`, sección "Verificar TRUST_PROXY").
 5. Cron en el host (ver `docs/despliegue-docker.md` pto. 7): `docker compose exec -T api npm run fitosanitarios:tareas` una vez por día y
    `docker compose exec -T api npm run pagos:conciliar` cada 15 minutos (sale con código 1 si el banco no responde).

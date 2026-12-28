@@ -145,7 +145,7 @@ Base local, solicitud aprobada de fitosanitarios, API con `PAYMENT_PROVIDER=macr
    o `reprueba.mjs` para ver si pasó. Sin esto, los avisos no se pueden confirmar y **no se cobra en producción**.
 2. ~~Botón "Pagar" en el front~~ **hecho (2026-11-16):** `components/BotonPagar.tsx` + `lib/enviar-formulario.ts`, cableado en `Solicitud.tsx` de los 3 módulos (`api.pagar`);
    con `VITE_PAGO_SIMULADO=1` sigue saliendo el botón simulado. Falta probarlo en el navegador contra el sandbox con una solicitud aprobada real.
-3. Dar de alta en el panel del banco la URL de notificación de cada cuenta (`https://<dominio>/pagos/api/pagos/webhook/<CUENTA>/<token>` (detrás del proxy de ecodatos la API cuelga de `/pagos/api`)) y
+3. Dar de alta en el panel del banco la URL de notificación de cada cuenta (`https://<dominio>/api/pagos/webhook/<CUENTA>/<token>`) y
    generar los `WEBHOOK_TOKEN` en el servidor (distintos de los locales).
 4. Filtro por IP de origen del aviso (opcional, dos de las diez IP del manual parecen mal escritas).
 5. ~~Conciliación diaria~~ **hecha (2026-11-16)**, ver abajo.

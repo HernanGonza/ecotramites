@@ -1,6 +1,6 @@
 # Ingreso del personal
 
-Un solo ingreso (`/pagos/tecnicos/login`) para técnicos, Recaudaciones y administración. Adentro, cada persona ve las
+Un solo ingreso (`/tecnicos/login`) para técnicos, Recaudaciones y administración. Adentro, cada persona ve las
 tarjetas que le corresponden según Ecodatos:
 
 | Ve | Quién |
@@ -15,8 +15,8 @@ Se entra de dos formas: con el usuario y contraseña de Ecodatos, o desde **ECOp
 1. Migración 0023 (la corre sola el servicio `migrate`).
 2. `.env`: `PORTAL_URL=https://ecoportal.ecologia.misiones.gob.ar`, `SSO_AUDIENCE=ecotramites` (ver `.env.example`) y las claves de
    Supabase (`SUPABASE_URL`, `SUPABASE_INTERNAL_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`).
-3. En el portal, cargar el sistema `ecotramites` (`url_login` = `<sitio>/pagos/api/portal/sso/login`,
-   `url_acceso` = `<sitio>/pagos/api/portal/sso/acceso`, `siempre_visible=false`, sin `rol_base`) y agregar el origen a
+3. En el portal, cargar el sistema `ecotramites` (`url_login` = `<sitio>/api/portal/sso/login`,
+   `url_acceso` = `<sitio>/api/portal/sso/acceso`, `siempre_visible=false`, sin `rol_base`) y agregar el origen a
    `FORM_ACTION_ORIGINS`.
 4. El portal pregunta a ECOtrámites si el correo tiene acceso; ECOtrámites lo busca entre las cuentas de Ecodatos (API de
    administración de Supabase Auth, `core/ecodatos.ts`). Sin usuario, con la cuenta suspendida o con más de uno con ese correo,

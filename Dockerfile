@@ -1,6 +1,6 @@
 # Dos imágenes desde el mismo repo:
 #   target "api"  -> la API (Express, corre con tsx; lee db/migrations al arrancar)
-#   target "web"  -> nginx con los 4 fronts + la bandeja de mails, colgados de /pagos/, y el proxy de /pagos/api a la API
+#   target "web"  -> nginx con los 4 fronts + la bandeja de mails, la pública en la raíz y los demás en /tecnicos, /recaudaciones, /administracion y /mail, y el proxy de /api a la API
 #
 # Los VITE_* se "queman" en el JavaScript al compilar: se pasan como build args (ver docker-compose.yml).
 
@@ -43,26 +43,26 @@ FROM deps AS build
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_ANON_KEY
 # Prefijo de la API que usan los fronts y pago simulado (1 = muestra el botón de pago de demostración).
-ARG VITE_API_BASE=/pagos/api
+ARG VITE_API_BASE=/api
 ARG VITE_PAGO_SIMULADO=0
 ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY \
     VITE_API_BASE=$VITE_API_BASE VITE_PAGO_SIMULADO=$VITE_PAGO_SIMULADO
 COPY apps ./apps
 COPY packages ./packages
 COPY tsconfig.base.json ./
-# Cada front cuelga de su ruta bajo /pagos/ (dominio de ecodatos).
-RUN VITE_BASE=/pagos/publico/         npm run build -w @botonera/web \
- && VITE_BASE=/pagos/recaudaciones/   npm run build -w @botonera/admin \
- && VITE_BASE=/pagos/tecnicos/        npm run build -w @botonera/paneles \
- && VITE_BASE=/pagos/administracion/  npm run build -w @botonera/sistema
+# La botonera pública es la raíz del dominio; cada panel cuelga de su ruta.
+RUN VITE_BASE=/                      npm run build -w @botonera/web \
+ && VITE_BASE=/recaudaciones/   npm run build -w @botonera/admin \
+ && VITE_BASE=/tecnicos/        npm run build -w @botonera/paneles \
+ && VITE_BASE=/administracion/  npm run build -w @botonera/sistema
 
 FROM nginx:1.27-alpine AS web
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/seguridad.conf /etc/nginx/snippets/seguridad.conf
-COPY --from=build /app/apps/web/dist      /usr/share/nginx/html/pagos/publico
-COPY --from=build /app/apps/admin/dist    /usr/share/nginx/html/pagos/recaudaciones
-COPY --from=build /app/apps/paneles/dist  /usr/share/nginx/html/pagos/tecnicos
-COPY --from=build /app/apps/sistema/dist  /usr/share/nginx/html/pagos/administracion
-COPY docker/404.html docker/50x.html /usr/share/nginx/html/pagos/
-COPY docker/mail/index.html /usr/share/nginx/html/pagos/mail/index.html
+COPY --from=build /app/apps/web/dist      /usr/share/nginx/html/
+COPY --from=build /app/apps/admin/dist    /usr/share/nginx/html/recaudaciones
+COPY --from=build /app/apps/paneles/dist  /usr/share/nginx/html/tecnicos
+COPY --from=build /app/apps/sistema/dist  /usr/share/nginx/html/administracion
+COPY docker/404.html docker/50x.html /usr/share/nginx/html/
+COPY docker/mail/index.html /usr/share/nginx/html/mail/index.html
 EXPOSE 80

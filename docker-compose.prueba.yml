@@ -4,7 +4,7 @@
 # Qué cambia: la API NO corre con NODE_ENV=production, así que no aplica las guardas de producción
 #   - PAYMENT_PROVIDER=mock (en producción exige macroclick)
 #   - EMISION_SIMULADA=1: habilita el botón "Pagar (simulado)" del solicitante y POST /api/<modulo>/dev/emitir/<numero>
-#   - MAIL_PROVIDER=consola: los mails no se envían; quedan en la bandeja /pagos/mail/ (y en el log del contenedor)
+#   - MAIL_PROVIDER=consola: los mails no se envían; quedan en la bandeja /mail/ (y en el log del contenedor)
 #   - CORS abierto
 # Por eso: solo para pruebas internas y sin datos reales. Cualquiera que llegue al server puede emitir certificados
 # y leer los códigos de verificación de la bandeja (poner MAIL_PANEL_CLAVE en el .env para pedir una clave).

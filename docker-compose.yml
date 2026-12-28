@@ -1,4 +1,4 @@
-# Despliegue bajo /pagos/: en la VM propia (docs/despliegue-vm.md) o, el esquema viejo, en el dominio de ecodatos (docs/despliegue-docker.md):
+# Despliegue en la raíz del dominio: en la VM propia (docs/despliegue-vm.md) o, el esquema viejo, bajo /pagos/ del dominio de ecodatos (docs/despliegue-docker.md, ya no compatible):
 #   docker compose up -d --build
 # Con el .env del servidor trae COMPOSE_FILE=docker-compose.yml:docker-compose.prueba.yml:docker-compose.ecodatos.yml
 # (mismo mecanismo que la wiki). Este archivo solo no publica ningún puerto: la entrada es el nginx de ecodatos.

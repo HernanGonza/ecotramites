@@ -8,7 +8,7 @@
  *   SSO_JWKS_URL     claves públicas (por defecto <SSO_ISSUER>/.well-known/jwks.json)
  *   SSO_AUDIENCE     id de este sistema en el portal (por defecto ecotramites)
  *   LOGIN_ECODATOS   `false` deja de aceptar el ingreso con usuario y contraseña de Ecodatos
- *   URL_PANELES      inicio de los paneles, solo si no es <WEB_URL sin /publico>/tecnicos
+ *   URL_PANELES      inicio de los paneles, solo si no es <WEB_URL>/tecnicos
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
@@ -23,7 +23,7 @@ export const loginEcodatos = () => process.env.LOGIN_ECODATOS?.trim() !== 'false
 
 const SESION_HORAS = 8;
 /** Inicio de ECOtrámites para empleados (apps/paneles). */
-const inicio = () => env('URL_PANELES') || `${env('WEB_URL').replace(/\/publico$/, '')}/tecnicos`;
+const inicio = () => env('URL_PANELES') || `${env('WEB_URL')}/tecnicos`;
 
 /** Rótulo del permiso con el que entra, o null si no tiene nada que ver acá. */
 export function rolDeIngreso(s: SesionPanel): 'admin' | 'editor' | 'lector' | null {

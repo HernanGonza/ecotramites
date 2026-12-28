@@ -4,7 +4,7 @@
  *   - desde ECOportal: la API abre una sesión con una cookie HttpOnly (acá no se ve; los pedidos la llevan solos);
  *   - con el usuario de Ecodatos (Supabase Auth), mientras la API lo admita.
  * Los paneles solo piden el token (`token()`, null con la sesión del portal), inician (`ingresar`) y cierran (`salir`).
- * Los tres comparten el almacenamiento y la cookie: se entra una sola vez (están en el mismo origen, /pagos/...).
+ * Los tres comparten el almacenamiento y la cookie: se entra una sola vez (están en el mismo origen: /tecnicos/, /recaudaciones/, /administracion/ y la pública en /).
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 

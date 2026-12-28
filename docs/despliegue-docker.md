@@ -1,3 +1,5 @@
+> **Esquema viejo, ya no compatible** con `docker/nginx.conf` (desde 2026-12-28 el sistema vive en la raíz del dominio, sin `/pagos`). Vigente: `docs/despliegue-vm.md`.
+
 # Despliegue en el dominio de ecodatos (`/pagos/...`)
 > **Desde diciembre de 2026 el despliegue definitivo es la VM propia: ver `docs/despliegue-vm.md`.** Este documento queda para el modo prueba, la bandeja de mails, la limpieza de datos y el diagnóstico de `TRUST_PROXY`.
 

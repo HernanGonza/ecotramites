@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { problemasDeConfiguracion as p } from '../src/core/guardas.js';
 
-const real = 'https://ecotramites.ecologia.misiones.gob.ar/pagos/publico';
+const real = 'https://ecotramites.ecologia.misiones.gob.ar';
 
 test('en servidor no se admite el ingreso ni el almacenamiento de desarrollo', () => {
   for (const NODE_ENV of ['production', 'staging']) {
